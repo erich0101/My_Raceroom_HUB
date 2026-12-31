@@ -21,6 +21,13 @@ pub struct RelativeDriverEntry {
     pub laps_diff: i32,
     pub in_pitlane: bool,
     pub is_self: bool,
+    pub rating: Option<f32>,
+    pub reputation: Option<f32>,
+    pub last_lap_sec: Option<f32>,
+    pub best_lap_sec: Option<f32>,
+    /// Sector indicator states: 0 = pending, 1 = slower (amber), 2 = personal best (green), 3 = overall best (purple)
+    pub sector_states: [u8; 3],
+    pub tyre_subtype: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -145,6 +152,11 @@ pub fn extract_opponents_and_radar(
     let self_name = truncate_chars(&decode_c_utf8(&raw.player_name), RELATIVE_MAX_NAME_CHARS);
     let self_width = sanitize_dim(raw.vehicle_info.car_width, 2.02);
     let self_length = sanitize_dim(raw.vehicle_info.car_length, 4.65);
+    let overall_best_sectors = [
+        raw.best_individual_sector_time_leader[0],
+        raw.best_individual_sector_time_leader[1],
+        raw.best_individual_sector_time_leader[2],
+    ];
 
     let num_cars = ({ raw.num_cars }).clamp(0, R3E_NUM_DRIVERS_MAX as i32) as usize;
     let mut ahead: Vec<(f32, RelativeDriverEntry)> = Vec::new();
@@ -188,6 +200,50 @@ pub fn extract_opponents_and_radar(
         let class_id = { entry.driver_info.class_id };
         let laps_diff = { entry.completed_laps } - self_laps;
         let in_pitlane = { entry.in_pitlane } == 1;
+        let rating_raw = entry.driver_info.rating;
+        let rating = (rating_raw.is_finite() && rating_raw > 0.0).then_some(rating_raw);
+        let rep_raw = entry.driver_info.reputation;
+        let reputation = (rep_raw.is_finite() && rep_raw > 0.0).then_some(rep_raw);
+        let s0 = entry.sector_time_previous_self[0];
+        let s1 = entry.sector_time_previous_self[1];
+        let s2 = entry.sector_time_previous_self[2];
+        let last_lap_sec = if s0.is_finite() && s1.is_finite() && s2.is_finite() && s0 > 1.0 && s1 > 1.0 && s2 > 1.0 {
+            Some(s0 + s1 + s2)
+        } else {
+            None
+        };
+        let b0 = entry.sector_time_best_self[0];
+        let b1 = entry.sector_time_best_self[1];
+        let b2 = entry.sector_time_best_self[2];
+        let best_lap_sec = if b0.is_finite() && b1.is_finite() && b2.is_finite() && b0 > 1.0 && b1 > 1.0 && b2 > 1.0 {
+            Some(b0 + b1 + b2)
+        } else {
+            None
+        };
+        let mut sector_states = [0u8; 3];
+        for s in 0..3 {
+            let curr = entry.sector_time_current_self[s];
+            let prev = entry.sector_time_previous_self[s];
+            let active = if curr.is_finite() && curr > 1.0 {
+                Some(curr)
+            } else if prev.is_finite() && prev > 1.0 {
+                Some(prev)
+            } else {
+                None
+            };
+            if let Some(t) = active {
+                let ov = overall_best_sectors[s];
+                let pb = entry.sector_time_best_self[s];
+                if ov.is_finite() && ov > 1.0 && t <= ov + 0.01 {
+                    sector_states[s] = 3; // purple overall best
+                } else if pb.is_finite() && pb > 1.0 && t <= pb + 0.01 {
+                    sector_states[s] = 2; // green personal best
+                } else {
+                    sector_states[s] = 1; // amber slower
+                }
+            }
+        }
+        let tyre_subtype = { entry.tire_subtype_front };
 
         if is_self {
             self_entry = Some(RelativeDriverEntry {
@@ -203,6 +259,12 @@ pub fn extract_opponents_and_radar(
                 laps_diff: 0,
                 in_pitlane,
                 is_self: true,
+                rating,
+                reputation,
+                last_lap_sec,
+                best_lap_sec,
+                sector_states,
+                tyre_subtype,
             });
             continue;
         }
@@ -239,6 +301,12 @@ pub fn extract_opponents_and_radar(
                 laps_diff,
                 in_pitlane,
                 is_self: false,
+                rating,
+                reputation,
+                last_lap_sec,
+                best_lap_sec,
+                sector_states,
+                tyre_subtype,
             };
             if delta_dist_m > 0.0 {
                 ahead.push((delta_dist_m, rel));
@@ -271,6 +339,12 @@ pub fn extract_opponents_and_radar(
             laps_diff: 0,
             in_pitlane: { raw.in_pitlane } == 1,
             is_self: true,
+            rating: None,
+            reputation: None,
+            last_lap_sec: None,
+            best_lap_sec: None,
+            sector_states: [0; 3],
+            tyre_subtype: { raw.tire_subtype_front },
         });
     }
     relative_entries.extend(top_behind);

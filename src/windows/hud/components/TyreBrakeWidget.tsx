@@ -22,13 +22,12 @@ interface TyreBrakeWidgetProps {
 
 const WHEEL_LABELS = ["FL", "FR", "RL", "RR"] as const;
 
-/** Normative thermal gradient from Section 6.3 Widget 4 */
 function tyreZoneColor(tempC: number): string {
-  if (tempC < 70) return "#3B82F6"; // blue (< 70°C)
-  if (tempC < 75) return "#0EA5E9"; // transition toward optimal
-  if (tempC <= 95) return "#22C55E"; // green optimal (75-95°C)
-  if (tempC <= 105) return "#F97316"; // orange (95-105°C)
-  return "#EF4444"; // red (> 105°C)
+  if (tempC < 70) return "#3B82F6";
+  if (tempC < 75) return "#0EA5E9";
+  if (tempC <= 95) return "#22C55E";
+  if (tempC <= 105) return "#F97316";
+  return "#EF4444";
 }
 
 function gripColor(pct: number): string {
@@ -56,24 +55,24 @@ function causeBorderColor(cause: GripLossCause, gripPct: number): string {
   ) {
     return "#EAB308";
   }
-  return "rgba(255, 255, 255, 0.25)";
+  return "rgba(255, 255, 255, 0.22)";
 }
 
 function badgeClass(cause: GripLossCause): string {
   if (cause === "OFF_TRACK" || cause === "WHEEL_LOCK" || cause === "WHEEL_SPIN") {
-    return "bg-rose-500/85 text-white";
+    return "bg-rose-500 text-white";
   }
   if (cause === "LOW_PRESSURE") {
-    return "bg-sky-500/80 text-slate-950";
+    return "bg-sky-400 text-slate-950";
   }
   if (cause === "HIGH_PRESSURE") {
-    return "bg-amber-400/90 text-slate-950";
+    return "bg-amber-400 text-slate-950";
   }
   if (cause === "DIRTY_TREAD" || cause === "KERB" || cause === "CORNER_OVERSPEED") {
-    return "bg-amber-500/85 text-slate-950";
+    return "bg-amber-500 text-slate-950";
   }
   if (cause === "THERMAL_OR_WEAR") {
-    return "bg-orange-400/80 text-slate-950";
+    return "bg-orange-400 text-slate-950";
   }
   return "bg-white/10 text-emerald-300";
 }
@@ -122,39 +121,41 @@ function WheelCell({
 
   const brakePill = (
     <div
-      className="flex h-[54px] w-7 flex-col items-center justify-center rounded-[2px] border text-[9px] font-semibold tabular-nums"
+      className="flex h-[54px] w-7 flex-col items-center justify-center rounded-[3px] border text-[9px] font-bold tabular-nums"
       style={{
-        backgroundColor: hotBrake ? "#FFFFFF" : "rgba(255, 255, 255, 0.07)",
-        borderColor: hotBrake ? "#FFFFFF" : "rgba(255, 255, 255, 0.14)",
+        backgroundColor: hotBrake ? "#FFFFFF" : "rgba(0, 0, 0, 0.45)",
+        borderColor: hotBrake ? "#FFFFFF" : "rgba(255, 255, 255, 0.12)",
         color: hotBrake ? "#0F172A" : brakeTemp > 600 ? "#FDBA74" : "#CBD5E1",
-        boxShadow: hotBrake ? "0 0 8px rgba(255, 255, 255, 0.85)" : "none",
+        boxShadow: hotBrake ? "0 0 10px rgba(255, 255, 255, 0.85)" : "none",
       }}
       title={`Freno ${label}: ${Math.round(brakeTemp)}°C`}
     >
       <span>{Math.round(brakeTemp)}</span>
-      <span className="text-[7px] opacity-75">°C</span>
+      <span className="text-[7px] opacity-70">°C</span>
     </div>
   );
 
   return (
-    <div className="flex flex-col items-center gap-0.5">
-      {/* Per-wheel Grip % + Root-Cause Badge */}
-      <div className="flex w-full items-center justify-between gap-1 px-0.5 text-[8px] tabular-nums">
-        <span className="font-bold" style={{ color: gripColor(gripPct) }}>
+    <div className="flex flex-col items-center gap-1 rounded-[4px] border border-white/[0.06] bg-white/[0.025] p-1.5">
+      {/* Per-wheel Grip % + slanted Root-Cause Badge */}
+      <div className="flex w-full items-center justify-between gap-1 px-0.5 text-[8.5px] tabular-nums">
+        <span className="font-extrabold italic" style={{ color: gripColor(gripPct) }}>
           {Math.round(gripPct)}%
         </span>
-        <span className={`rounded-[2px] px-1 py-px font-bold leading-none ${badgeClass(cause)}`}>
-          {badge}
+        <span
+          className={`inline-flex -skew-x-[12deg] rounded-[2px] px-1 py-px text-[7.5px] font-extrabold leading-none ${badgeClass(cause)}`}
+        >
+          <span className="skew-x-[12deg]">{badge}</span>
         </span>
       </div>
 
       <div className="flex items-center gap-1">
         {side === "right" && brakePill}
 
-        <div className="flex flex-col items-center gap-0.5">
+        <div className="flex flex-col items-center gap-1">
           {/* Tire body: 3 surface temperature zones + pressure overlay */}
           <div
-            className="relative h-[54px] w-[52px] overflow-hidden rounded-[4px] border-[1.5px] bg-black/50"
+            className="relative h-[54px] w-[54px] overflow-hidden rounded-[5px] border-[1.5px] bg-black/55"
             style={{ borderColor: causeBorderColor(cause, gripPct) }}
           >
             <div className="grid h-full w-full grid-cols-3">
@@ -166,25 +167,25 @@ function WheelCell({
                 />
               ))}
             </div>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/30">
-              <span className="text-[8px] font-medium uppercase text-white/80">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/32">
+              <span className="text-[7.5px] font-bold italic uppercase tracking-wider text-white/80">
                 {label}
               </span>
               <span
-                className="text-[11px] font-bold leading-none tabular-nums drop-shadow"
+                className="text-[11.5px] font-extrabold leading-none tabular-nums drop-shadow"
                 style={{ color: pressureColor }}
               >
                 {formatPressure(pressureKpa, unit)}
               </span>
-              <span className="mt-0.5 text-[8px] leading-none text-white/85 tabular-nums">
+              <span className="mt-0.5 text-[8px] font-semibold leading-none text-white/90 tabular-nums">
                 {Math.round(avgTemp)}°
               </span>
             </div>
           </div>
 
-          {/* Horizontal residual wear bar (alert < 30%) */}
-          <div className="flex w-[52px] items-center gap-1">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-white/15">
+          {/* Horizontal residual wear bar */}
+          <div className="flex w-[54px] items-center gap-1">
+            <div className="h-[4px] flex-1 overflow-hidden rounded-[1px] bg-white/15">
               <div
                 className="h-full transition-all duration-100"
                 style={{
@@ -194,8 +195,8 @@ function WheelCell({
               />
             </div>
             <span
-              className={`text-[8px] tabular-nums ${
-                lowWear ? "font-bold text-rose-400" : "text-slate-300"
+              className={`text-[8px] font-bold tabular-nums ${
+                lowWear ? "text-rose-400" : "text-slate-300"
               }`}
             >
               {Math.round(wearPct)}%
@@ -218,12 +219,14 @@ export function TyreBrakeWidget({
   wheelDiagnostics,
 }: TyreBrakeWidgetProps) {
   return (
-    <div className="cmrt-panel p-2.5 text-white select-none">
-      <div className="mb-1.5 flex items-center justify-between text-[9px] uppercase tracking-wider text-slate-400">
-        <span>Neumáticos / Grip</span>
-        <span>{pressureUnit.toUpperCase()}</span>
+    <div className="cmrt-panel overflow-hidden text-white select-none">
+      <div className="flex items-center justify-between border-b border-white/10 px-2.5 py-1">
+        <span className="ti-header">Tyres · Grip</span>
+        <span className="rounded-[2px] bg-white/10 px-1.5 py-px text-[8px] font-bold uppercase tracking-wider text-slate-200">
+          {pressureUnit.toUpperCase()}
+        </span>
       </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+      <div className="grid grid-cols-2 gap-1.5 p-2">
         <WheelCell
           label={WHEEL_LABELS[0]}
           zones={tyreTempZonesC[0]}

@@ -43,6 +43,12 @@ export interface RelativeDriverEntry {
   lapsDiff: number;
   inPitlane: boolean;
   isSelf: boolean;
+  rating: number | null;
+  reputation: number | null;
+  lastLapSec: number | null;
+  bestLapSec: number | null;
+  sectorStates: [number, number, number];
+  tyreSubtype: number;
 }
 
 export type BrakeAlertLevel =
@@ -187,8 +193,20 @@ export interface LiveTelemetrySnapshot {
   layoutName: string;
   trackLengthM: number;
   carName: string;
+  playerName: string;
+  flagBlack: boolean;
+  flagYellow: boolean;
+  flagBlue: boolean;
+  flagWhite: boolean;
+  flagCheckered: boolean;
+  flagBlackAndWhite: boolean;
+  flagGreen: boolean;
   sessionType: number;
   sessionPhase: number;
+  sessionTimeRemainingSec: number;
+  numberOfLaps: number;
+  position: number;
+  incidentPoints: number;
   completedLaps: number;
   lapDistanceM: number;
   lapTimeCurrentSec: number;

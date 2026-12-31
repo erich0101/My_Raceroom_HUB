@@ -12,10 +12,10 @@ interface RadarWidgetProps {
   editMode: boolean;
 }
 
-const SIZE = 180;
+const SIZE = 186;
 const HALF = SIZE / 2;
 const MAX_RANGE_M = 12.0;
-const PX_PER_M = (HALF - 10) / MAX_RANGE_M;
+const PX_PER_M = (HALF - 12) / MAX_RANGE_M;
 
 const PREVIEW_CONTACTS: RadarContact[] = [
   {
@@ -43,16 +43,16 @@ const PREVIEW_CONTACTS: RadarContact[] = [
 function contactColor(distM: number): { fill: string; stroke: string; arc: string } {
   if (distM < 3.0) {
     return {
-      fill: "rgba(239, 68, 68, 0.85)",
+      fill: "rgba(239, 68, 68, 0.90)",
       stroke: "#FCA5A5",
-      arc: "rgba(239, 68, 68, 0.85)",
+      arc: "rgba(239, 68, 68, 0.95)",
     };
   }
   if (distM <= 8.0) {
     return {
-      fill: "rgba(234, 179, 8, 0.80)",
+      fill: "rgba(234, 179, 8, 0.85)",
       stroke: "#FDE047",
-      arc: "rgba(234, 179, 8, 0.70)",
+      arc: "rgba(234, 179, 8, 0.80)",
     };
   }
   return {
@@ -91,23 +91,33 @@ export function RadarWidget({ radarStateRef, editMode }: RadarWidgetProps) {
                 ? PREVIEW_CONTACTS
                 : [];
 
-          // Normative rule (Section 6.3 Widget 7): active only when an opponent is < 12 m away (or in Edit Mode)
+          // Active only when an opponent is < 12 m away (or in Edit Mode)
           if (contacts.length === 0) {
             rafId = window.requestAnimationFrame(render);
             return;
           }
 
-          // Radar circular backdrop
-          ctx.fillStyle = "rgba(12, 14, 18, 0.72)";
+          // Track Impulse radial backdrop
+          const grad = ctx.createRadialGradient(HALF, HALF, 8, HALF, HALF, HALF - 6);
+          grad.addColorStop(0, "rgba(22, 29, 41, 0.88)");
+          grad.addColorStop(0.75, "rgba(11, 15, 22, 0.84)");
+          grad.addColorStop(1, "rgba(7, 10, 15, 0.65)");
+          ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(HALF, HALF, HALF - 6, 0, Math.PI * 2);
           ctx.fill();
 
-          // Range rings: 3m (red), 8m (yellow), 12m (outer)
+          // Outer subtle ring border
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(HALF, HALF, HALF - 6, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Range rings: 3m (red), 8m (amber), 12m (outer)
           const rings: Array<{ r: number; color: string; dashed: boolean }> = [
-            { r: 3.0 * PX_PER_M, color: "rgba(239, 68, 68, 0.35)", dashed: true },
-            { r: 8.0 * PX_PER_M, color: "rgba(234, 179, 8, 0.30)", dashed: true },
-            { r: 12.0 * PX_PER_M, color: "rgba(255, 255, 255, 0.16)", dashed: false },
+            { r: 3.0 * PX_PER_M, color: "rgba(239, 68, 68, 0.38)", dashed: true },
+            { r: 8.0 * PX_PER_M, color: "rgba(234, 179, 8, 0.32)", dashed: true },
           ];
           for (const ring of rings) {
             ctx.strokeStyle = ring.color;
@@ -119,13 +129,13 @@ export function RadarWidget({ radarStateRef, editMode }: RadarWidgetProps) {
           }
           ctx.setLineDash([]);
 
-          // Subtle crosshairs
+          // Crosshairs
           ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
           ctx.beginPath();
-          ctx.moveTo(HALF, 10);
-          ctx.lineTo(HALF, SIZE - 10);
-          ctx.moveTo(10, HALF);
-          ctx.lineTo(SIZE - 10, HALF);
+          ctx.moveTo(HALF, 12);
+          ctx.lineTo(HALF, SIZE - 12);
+          ctx.moveTo(12, HALF);
+          ctx.lineTo(SIZE - 12, HALF);
           ctx.stroke();
 
           // Lateral proximity warning arcs for close cars (< 8 m)
@@ -134,11 +144,13 @@ export function RadarWidget({ radarStateRef, editMode }: RadarWidgetProps) {
             const style = contactColor(c.distanceM);
             const angle = Math.atan2(-c.forwardM, c.rightM);
             ctx.strokeStyle = style.arc;
-            ctx.lineWidth = c.distanceM < 3.0 ? 4 : 2.5;
+            ctx.lineWidth = c.distanceM < 3.0 ? 5 : 3;
+            ctx.lineCap = "round";
             ctx.beginPath();
-            ctx.arc(HALF, HALF, HALF - 8, angle - 0.35, angle + 0.35);
+            ctx.arc(HALF, HALF, HALF - 9, angle - 0.38, angle + 0.38);
             ctx.stroke();
           }
+          ctx.lineCap = "butt";
 
           // Opponent bounding boxes
           for (const c of contacts) {
@@ -153,7 +165,7 @@ export function RadarWidget({ radarStateRef, editMode }: RadarWidgetProps) {
             ctx.rotate(c.relativeYawRad);
             ctx.fillStyle = style.fill;
             ctx.strokeStyle = style.stroke;
-            ctx.lineWidth = 1;
+            ctx.lineWidth = 1.2;
             ctx.beginPath();
             ctx.roundRect(-w / 2, -h / 2, w, h, 3);
             ctx.fill();
@@ -166,7 +178,7 @@ export function RadarWidget({ radarStateRef, editMode }: RadarWidgetProps) {
           const sh = Math.max(16, live.selfLengthM * PX_PER_M);
           ctx.fillStyle = "#F8FAFC";
           ctx.strokeStyle = "#38BDF8";
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.roundRect(HALF - sw / 2, HALF - sh / 2, sw, sh, 3);
           ctx.fill();

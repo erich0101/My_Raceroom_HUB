@@ -42,14 +42,18 @@ function SubsystemBar({
   const pct = available ? Math.max(0, Math.min(100, damagePct)) : 0;
   return (
     <div className="flex items-center gap-1.5 text-[9px]">
-      <span className="w-8 font-semibold text-slate-300">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-[1px] bg-white/10">
+      <span className="w-8 font-extrabold italic text-slate-300">{label}</span>
+      <div className="h-[5px] flex-1 overflow-hidden rounded-[1px] bg-white/10">
         <div
           className="h-full transition-all duration-100"
-          style={{ width: `${Math.max(pct, available && pct > 0 ? 4 : 0)}%`, backgroundColor: color }}
+          style={{
+            width: `${Math.max(pct, available && pct > 0 ? 4 : 0)}%`,
+            backgroundColor: color,
+            boxShadow: pct >= 10 ? `0 0 8px ${color}88` : "none",
+          }}
         />
       </div>
-      <span className="w-7 text-right font-semibold tabular-nums" style={{ color }}>
+      <span className="w-7 text-right font-extrabold tabular-nums" style={{ color }}>
         {available ? `${Math.round(pct)}%` : "N/A"}
       </span>
     </div>
@@ -75,16 +79,17 @@ export function DamageAeroWidget({ diag }: DamageAeroWidgetProps) {
   const lastImpact = diag.recentImpacts[0] ?? null;
 
   return (
-    <div className="cmrt-panel w-[244px] px-2.5 py-2 text-white select-none">
-      <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-slate-400">
-        <span>Daños / Control Aero</span>
+    <div className="cmrt-panel w-[252px] overflow-hidden text-white select-none">
+      {/* Header strip */}
+      <div className="flex items-center justify-between border-b border-white/10 px-2.5 py-1">
+        <span className="ti-header">Damage · Aero</span>
         {diag.repairRecommended ? (
-          <span className="rounded border border-rose-500/50 bg-rose-500/20 px-1 py-0 text-[8px] font-bold text-rose-300">
-            BOX
+          <span className="inline-flex -skew-x-[14deg] rounded-[2px] bg-[#ef4444] px-1.5 py-0.5 text-[7.5px] font-extrabold leading-none text-white shadow-[0_0_8px_rgba(239,68,68,0.6)]">
+            <span className="skew-x-[14deg]">BOX</span>
           </span>
         ) : (
           <span
-            className="text-[8px] font-semibold"
+            className="text-[8.5px] font-extrabold italic tabular-nums"
             style={{ color: severityColor(diag.overallSeverity) }}
           >
             {diag.totalMaxDamagePct < 2 ? "OK" : `${Math.round(diag.totalMaxDamagePct)}% MAX`}
@@ -92,10 +97,9 @@ export function DamageAeroWidget({ diag }: DamageAeroWidgetProps) {
         )}
       </div>
 
-      {/* Top row: mini SVG chassis + 4 subsystem bars */}
-      <div className="mt-1.5 flex items-center gap-2.5">
+      {/* Top row: chassis SVG + 4 subsystem bars */}
+      <div className="flex items-center gap-2.5 px-2.5 py-2">
         <svg viewBox="0 0 60 100" className="h-[88px] w-[54px] shrink-0">
-          {/* Front wing / splitter */}
           <rect
             x="10"
             y="4"
@@ -103,16 +107,14 @@ export function DamageAeroWidget({ diag }: DamageAeroWidgetProps) {
             height="7"
             rx="2"
             fill={frontWingColor}
-            fillOpacity="0.9"
+            fillOpacity="0.92"
           />
-          {/* Bodywork */}
           <path
             d="M18 14 C18 11, 42 11, 42 14 L44 82 C44 86, 16 86, 16 82 Z"
-            fill="#0F172A"
+            fill="#070a0f"
             stroke={bodyColor}
             strokeWidth="2"
           />
-          {/* Engine block */}
           <rect
             x="24"
             y="24"
@@ -120,9 +122,8 @@ export function DamageAeroWidget({ diag }: DamageAeroWidgetProps) {
             height="18"
             rx="2"
             fill={engineColor}
-            fillOpacity="0.75"
+            fillOpacity="0.80"
           />
-          {/* Transmission / gearbox */}
           <rect
             x="25"
             y="60"
@@ -130,9 +131,8 @@ export function DamageAeroWidget({ diag }: DamageAeroWidgetProps) {
             height="16"
             rx="2"
             fill={transColor}
-            fillOpacity="0.75"
+            fillOpacity="0.80"
           />
-          {/* Rear wing / diffuser */}
           <rect
             x="9"
             y="88"
@@ -140,9 +140,8 @@ export function DamageAeroWidget({ diag }: DamageAeroWidgetProps) {
             height="7"
             rx="2"
             fill={rearWingColor}
-            fillOpacity="0.9"
+            fillOpacity="0.92"
           />
-          {/* Wheels / Suspension corners: FL, FR, RL, RR */}
           <rect x="3" y="18" width="9" height="18" rx="2" fill={cornerColors[0]} />
           <rect x="48" y="18" width="9" height="18" rx="2" fill={cornerColors[1]} />
           <rect x="3" y="62" width="9" height="18" rx="2" fill={cornerColors[2]} />
@@ -175,51 +174,53 @@ export function DamageAeroWidget({ diag }: DamageAeroWidgetProps) {
             available={diag.transmission.available}
           />
           {Math.abs(diag.steeringPullDeg) >= 1.2 && (
-            <div className="pt-0.5 text-[8.5px] font-semibold tabular-nums text-amber-300">
+            <div className="pt-0.5 text-[8.5px] font-bold tabular-nums text-amber-300">
               Volante {diag.steeringPullDeg > 0 ? "+" : ""}
-              {diag.steeringPullDeg.toFixed(1)}° en recta
+              {diag.steeringPullDeg.toFixed(1)}° recta
             </div>
           )}
         </div>
       </div>
 
-      {/* Aero control effects */}
-      <div className="mt-2 border-t border-white/10 pt-1.5 text-[9.5px]">
+      {/* Aero control footer strip */}
+      <div className="border-t border-white/10 bg-black/45 px-2.5 py-1.5 text-[9.5px]">
         <div className="flex items-center justify-between">
-          <span className="font-semibold text-slate-200">{aero.zoneLabel}</span>
-          <span className="tabular-nums text-cyan-300">
+          <span className="font-extrabold italic text-slate-100">{aero.zoneLabel}</span>
+          <span className="font-bold tabular-nums text-[#38bdf8]">
             {aero.currentDownforceN !== null
               ? `${(aero.currentDownforceN / 1000).toFixed(2)} kN`
               : "-- kN"}
           </span>
         </div>
 
-        <div className="mt-0.5 text-[8.5px] text-slate-300">{aero.tendencyLabel}</div>
+        <div className="mt-0.5 text-[8.5px] font-medium text-slate-300">{aero.tendencyLabel}</div>
 
-        <div className="mt-1 grid grid-cols-3 gap-1 text-[9px] tabular-nums">
-          <div className="rounded bg-white/5 px-1.5 py-0.5 text-center">
-            <div className="text-[7px] uppercase text-slate-400">Carga</div>
+        <div className="mt-1.5 grid grid-cols-3 gap-1 text-[9px] tabular-nums">
+          <div className="rounded-[3px] border border-white/[0.06] bg-white/[0.04] px-1.5 py-0.5 text-center">
+            <div className="text-[7px] font-bold italic uppercase text-slate-400">Carga</div>
             <div
-              className="font-semibold"
-              style={{ color: aero.downforceLossPct >= 2 ? lossToColor(aero.downforceLossPct) : "#94A3B8" }}
+              className="font-extrabold"
+              style={{
+                color: aero.downforceLossPct >= 2 ? lossToColor(aero.downforceLossPct) : "#94A3B8",
+              }}
             >
               -{aero.downforceLossPct.toFixed(0)}%
             </div>
           </div>
-          <div className="rounded bg-white/5 px-1.5 py-0.5 text-center">
-            <div className="text-[7px] uppercase text-slate-400">Punta</div>
+          <div className="rounded-[3px] border border-white/[0.06] bg-white/[0.04] px-1.5 py-0.5 text-center">
+            <div className="text-[7px] font-bold italic uppercase text-slate-400">Punta</div>
             <div
-              className={`font-semibold ${
+              className={`font-extrabold ${
                 aero.estTopSpeedLossKmh >= 0.5 ? "text-amber-300" : "text-slate-400"
               }`}
             >
               -{aero.estTopSpeedLossKmh.toFixed(1)}
             </div>
           </div>
-          <div className="rounded bg-white/5 px-1.5 py-0.5 text-center">
-            <div className="text-[7px] uppercase text-slate-400">Fren.</div>
+          <div className="rounded-[3px] border border-white/[0.06] bg-white/[0.04] px-1.5 py-0.5 text-center">
+            <div className="text-[7px] font-bold italic uppercase text-slate-400">Fren.</div>
             <div
-              className={`font-semibold ${
+              className={`font-extrabold ${
                 aero.estHighSpeedBrakeExtendM >= 0.5 ? "text-rose-300" : "text-slate-400"
               }`}
             >
@@ -229,7 +230,7 @@ export function DamageAeroWidget({ diag }: DamageAeroWidgetProps) {
         </div>
 
         {lastImpact && (
-          <div className="mt-1 truncate text-[8px] text-amber-200/90" title={lastImpact.summary}>
+          <div className="mt-1 truncate text-[8px] font-semibold text-amber-200/90" title={lastImpact.summary}>
             Golpe: V{lastImpact.lapNumber} · {Math.round(lastImpact.lapDistanceM)}m (
             {lastImpact.directionLabel})
           </div>

@@ -287,13 +287,13 @@ export function HudRoot() {
   };
   const relativeEntries = snapshot?.relativeEntries ?? (editMode
     ? [
-        { place: 1, carNumber: 11, driverName: "M. Götz", classId: 1703, timeDeltaSec: 3.4, lapsDiff: 0, inPitlane: false, isSelf: false },
-        { place: 2, carNumber: 24, driverName: "L. Vanthoor", classId: 1703, timeDeltaSec: 1.5, lapsDiff: 0, inPitlane: false, isSelf: false },
-        { place: 3, carNumber: 7, driverName: "C. Engelhart", classId: 1703, timeDeltaSec: 0.6, lapsDiff: 0, inPitlane: false, isSelf: false },
-        { place: 4, carNumber: 92, driverName: "Erich Mock", classId: 1703, timeDeltaSec: 0.0, lapsDiff: 0, inPitlane: false, isSelf: true },
-        { place: 5, carNumber: 33, driverName: "D. Juncadell", classId: 1703, timeDeltaSec: -0.4, lapsDiff: 0, inPitlane: false, isSelf: false },
-        { place: 6, carNumber: 48, driverName: "S. Mueller", classId: 2104, timeDeltaSec: -1.9, lapsDiff: -1, inPitlane: false, isSelf: false },
-        { place: 7, carNumber: 19, driverName: "A. Estre", classId: 1703, timeDeltaSec: -2.8, lapsDiff: 0, inPitlane: true, isSelf: false },
+        { place: 1, carNumber: 11, driverName: "M. Götz", classId: 1703, timeDeltaSec: 3.4, lapsDiff: 0, inPitlane: false, isSelf: false, rating: 4800, reputation: 91, lastLapSec: 90.15, bestLapSec: 90.1, sectorStates: [3, 2, 0] as [number, number, number], tyreSubtype: 0 },
+        { place: 2, carNumber: 24, driverName: "L. Vanthoor", classId: 1703, timeDeltaSec: 1.5, lapsDiff: 0, inPitlane: false, isSelf: false, rating: 4200, reputation: 88, lastLapSec: 90.85, bestLapSec: 90.6, sectorStates: [2, 2, 0] as [number, number, number], tyreSubtype: 1 },
+        { place: 3, carNumber: 7, driverName: "C. Engelhart", classId: 1703, timeDeltaSec: 0.62, lapsDiff: 0, inPitlane: false, isSelf: false, rating: 4820, reputation: 85, lastLapSec: 90.15, bestLapSec: 90.1, sectorStates: [3, 2, 2] as [number, number, number], tyreSubtype: 0 },
+        { place: 4, carNumber: 92, driverName: "Erich Mock", classId: 1703, timeDeltaSec: 0.0, lapsDiff: 0, inPitlane: false, isSelf: true, rating: 1850, reputation: 82, lastLapSec: 91.60, bestLapSec: 90.7, sectorStates: [2, 1, 0] as [number, number, number], tyreSubtype: 2 },
+        { place: 5, carNumber: 33, driverName: "D. Juncadell", classId: 1703, timeDeltaSec: -0.44, lapsDiff: 0, inPitlane: false, isSelf: false, rating: 5600, reputation: 89, lastLapSec: 91.95, bestLapSec: 91.0, sectorStates: [1, 0, 0] as [number, number, number], tyreSubtype: 1 },
+        { place: 6, carNumber: 48, driverName: "S. Mueller", classId: 2104, timeDeltaSec: -1.9, lapsDiff: -1, inPitlane: false, isSelf: false, rating: 2100, reputation: 79, lastLapSec: 94.10, bestLapSec: 93.4, sectorStates: [1, 0, 0] as [number, number, number], tyreSubtype: 2 },
+        { place: 7, carNumber: 19, driverName: "A. Estre", classId: 1703, timeDeltaSec: -2.8, lapsDiff: 0, inPitlane: true, isSelf: false, rating: 3400, reputation: 84, lastLapSec: 92.20, bestLapSec: 91.3, sectorStates: [2, 1, 0] as [number, number, number], tyreSubtype: 1 },
       ]
     : []);
   const brakeAlert = snapshot?.brakingAlert ?? {
@@ -484,7 +484,7 @@ export function HudRoot() {
         />
       </HudWidgetFrame>
 
-      {/* Widget 2: Marcha, Velocidad y Shift Lights */}
+      {/* Widget 2: Marcha, Velocidad y Shift Lights (Track Impulse Cluster) */}
       <HudWidgetFrame
         id="gear_rpm"
         layout={draftWidgets.gear_rpm}
@@ -502,6 +502,29 @@ export function HudRoot() {
           absActive={absActive}
           tcSetting={tcSetting}
           absSetting={absSetting}
+          position={snapshot?.position ?? (editMode ? 4 : 0)}
+          completedLaps={snapshot?.completedLaps ?? (editMode ? 1 : 0)}
+          lapDistanceM={snapshot?.lapDistanceM ?? (editMode ? 420 : 0)}
+          trackLengthM={snapshot?.trackLengthM ?? (editMode ? 3629 : 0)}
+          lapTimeCurrentSec={snapshot?.lapTimeCurrentSec ?? (editMode ? 4.0 : 0)}
+          lapTimePreviousSec={snapshot?.lapTimePreviousSec ?? (editMode ? 91.6 : 0)}
+          lapTimeBestSec={snapshot?.lapTimeBestSec ?? (editMode ? 90.7 : 0)}
+          sessionTimeRemainingSec={snapshot?.sessionTimeRemainingSec ?? (editMode ? 2670 : -1)}
+          incidentPoints={snapshot?.incidentPoints ?? (editMode ? 2 : 0)}
+          liveDeltaSec={liveDeltaSec}
+          relativeEntries={relativeEntries}
+          fuelStrategy={fuelStrategy}
+          brakingAlert={brakeAlert}
+          damageDiag={damageDiag}
+          playerName={snapshot?.playerName || (editMode ? "Erich Mock" : "")}
+          carName={snapshot?.carName || (editMode ? "Porsche 911 GT3 R (992)" : "")}
+          flagBlack={snapshot?.flagBlack ?? false}
+          flagYellow={snapshot?.flagYellow ?? editMode}
+          flagBlue={snapshot?.flagBlue ?? false}
+          flagWhite={snapshot?.flagWhite ?? false}
+          flagCheckered={snapshot?.flagCheckered ?? false}
+          flagBlackAndWhite={snapshot?.flagBlackAndWhite ?? false}
+          flagGreen={snapshot?.flagGreen ?? false}
         />
       </HudWidgetFrame>
 
@@ -551,7 +574,7 @@ export function HudRoot() {
         <FuelWidget strategy={fuelStrategy} />
       </HudWidgetFrame>
 
-      {/* Widget 6: Relativo (Radar de Tiempos) */}
+      {/* Widget 6: Relativo / Battle Bar (Track Impulse) */}
       <HudWidgetFrame
         id="relative"
         layout={draftWidgets.relative}
@@ -559,7 +582,11 @@ export function HudRoot() {
         onChange={handleWidgetChange}
         onCommit={handleWidgetCommit}
       >
-        <RelativeWidget entries={relativeEntries} />
+        <RelativeWidget
+          entries={relativeEntries}
+          completedLaps={snapshot?.completedLaps ?? (editMode ? 1 : 0)}
+          selfLastLapSec={snapshot?.lapTimePreviousSec ?? (editMode ? 91.6 : 0)}
+        />
       </HudWidgetFrame>
 
       {/* Widget 7: Radar de Proximidad (< 12 m) */}

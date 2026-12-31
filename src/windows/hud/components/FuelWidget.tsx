@@ -27,27 +27,19 @@ function formatShortLap(sec: number | null): string {
 function sourceBadge(
   source: FuelEstimateSource,
   consecutiveCleanLaps: number
-): { label: string; className: string } {
+): { label: string; bg: string; color: string } {
   switch (source) {
     case "LIVE_MEASURED":
-      return {
-        label: "VIVO",
-        className: "border-emerald-500/40 bg-emerald-500/20 text-emerald-300",
-      };
+      return { label: "VIVO", bg: "#22C55E", color: "#020617" };
     case "HISTORICAL_DB":
-      return {
-        label: "HIST",
-        className: "border-sky-500/40 bg-sky-500/20 text-sky-300",
-      };
+      return { label: "HIST", bg: "#38BDF8", color: "#020617" };
     case "SIM_ESTIMATE":
-      return {
-        label: "EST",
-        className: "border-amber-500/40 bg-amber-500/20 text-amber-300",
-      };
+      return { label: "EST", bg: "#EAB308", color: "#020617" };
     default:
       return {
-        label: `CALC ${Math.min(consecutiveCleanLaps, 2)}/2`,
-        className: "border-slate-500/40 bg-slate-500/20 text-slate-300",
+        label: `${Math.min(consecutiveCleanLaps, 2)}/2`,
+        bg: "#334155",
+        color: "#E2E8F0",
       };
   }
 }
@@ -68,80 +60,105 @@ export function FuelWidget({ strategy }: FuelWidgetProps) {
     strategy.consecutiveCleanLaps === 1;
 
   return (
-    <div className="cmrt-panel w-[214px] px-3 py-2 text-white select-none">
-      <div className="flex items-center justify-between text-[9px] uppercase tracking-wider text-slate-400">
-        <span>Combustible</span>
+    <div className="cmrt-panel w-[228px] overflow-hidden text-white select-none">
+      {/* Header strip */}
+      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1">
+        <span className="ti-header">Fuel · Strategy</span>
         <div className="flex items-center gap-1.5">
           <span
-            className={`rounded border px-1 py-0 text-[8px] font-semibold leading-[12px] ${badge.className}`}
+            className="inline-flex -skew-x-[14deg] rounded-[2px] px-1.5 py-0.5 text-[7.5px] font-extrabold leading-none"
+            style={{ backgroundColor: badge.bg, color: badge.color }}
           >
-            {badge.label}
+            <span className="skew-x-[14deg]">{badge.label}</span>
           </span>
-          <span className="tabular-nums">
+          <span className="text-[9px] font-bold text-slate-300 tabular-nums">
             {strategy.fuelCapacityL > 0 ? `${Math.round(pct)}%` : ""}
           </span>
         </div>
       </div>
 
-      <div className="mt-1 flex items-end justify-between gap-2">
-        <div className="text-2xl font-bold leading-none tabular-nums" style={{ color: accentColor }}>
-          {strategy.fuelLeftL.toFixed(1)}
-          <span className="ml-0.5 text-xs font-medium text-slate-400">L</span>
+      {/* Main Autonomy Row */}
+      <div className="px-3 pt-2 pb-1.5">
+        <div className="flex items-end justify-between gap-2">
+          <div className="leading-none">
+            <span
+              className="text-[28px] font-extrabold italic tracking-tight tabular-nums"
+              style={{ color: accentColor }}
+            >
+              {strategy.fuelLeftL.toFixed(1)}
+            </span>
+            <span className="ml-0.5 text-[10px] font-bold text-slate-400">L</span>
+          </div>
+          <div className="text-right leading-tight">
+            <div className="text-[13px] font-extrabold tabular-nums text-white">
+              {strategy.lapsRemainingExact !== null
+                ? `${strategy.lapsRemainingExact.toFixed(1)} v`
+                : "-- v"}
+              {strategy.lapsRemaining !== null && (
+                <span className="ml-1 text-[9px] font-semibold text-slate-400">
+                  ({strategy.lapsRemaining})
+                </span>
+              )}
+            </div>
+            <div className="text-[10px] font-bold tabular-nums text-[#38bdf8]">
+              {formatDurationSec(strategy.timeRemainingSec)}
+            </div>
+          </div>
         </div>
-        <div className="text-right leading-tight">
-          <div className="text-[12px] font-bold tabular-nums text-slate-100">
-            {strategy.lapsRemainingExact !== null
-              ? `${strategy.lapsRemainingExact.toFixed(1)} v`
-              : "-- v"}
-            {strategy.lapsRemaining !== null && (
-              <span className="ml-1 text-[9px] font-normal text-slate-400">
-                ({strategy.lapsRemaining})
-              </span>
-            )}
-          </div>
-          <div className="text-[10px] font-semibold tabular-nums text-cyan-300">
-            ⏱ {formatDurationSec(strategy.timeRemainingSec)}
-          </div>
+
+        {/* Gradient fuel tank bar */}
+        <div className="mt-2 h-[6px] w-full overflow-hidden rounded-[2px] bg-white/10">
+          <div
+            className="h-full transition-all duration-100"
+            style={{
+              width: `${pct}%`,
+              background: isCritical
+                ? "linear-gradient(90deg, #dc2626, #f87171)"
+                : isLow
+                  ? "linear-gradient(90deg, #ca8a04, #facc15)"
+                  : "linear-gradient(90deg, rgba(21,128,61,0.7), #22c55e)",
+            }}
+          />
         </div>
       </div>
 
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-[1px] bg-white/10">
-        <div
-          className="h-full transition-all duration-100"
-          style={{ width: `${pct}%`, backgroundColor: accentColor }}
-        />
-      </div>
-
-      <div className="mt-2 grid grid-cols-3 gap-1.5 border-t border-white/10 pt-1.5 text-[10px]">
+      {/* Dark Footer Metrics Strip */}
+      <div className="grid grid-cols-3 gap-1 border-t border-white/10 bg-black/45 px-3 py-1.5 text-[10px]">
         <div>
-          <div className="text-[8px] uppercase text-slate-400">Consumo/v</div>
-          <div className="font-medium tabular-nums text-slate-100">
+          <div className="text-[7px] font-bold italic uppercase tracking-wider text-slate-500">
+            Consumo
+          </div>
+          <div className="font-bold tabular-nums text-slate-100">
             {strategy.avgFuelPerLapL !== null
-              ? `${strategy.avgFuelPerLapL.toFixed(2)} L`
-              : `Calc ${Math.min(strategy.consecutiveCleanLaps, 2)}/2`}
+              ? `${strategy.avgFuelPerLapL.toFixed(2)}L`
+              : `${Math.min(strategy.consecutiveCleanLaps, 2)}/2`}
             {showPendingHint && (
-              <span className="ml-0.5 text-[8px] text-slate-400">(1/2)</span>
+              <span className="ml-0.5 text-[7.5px] text-slate-400">(1/2)</span>
             )}
           </div>
         </div>
         <div className="text-center">
-          <div className="text-[8px] uppercase text-slate-400">Ritmo ref.</div>
-          <div className="font-medium tabular-nums text-slate-200">
+          <div className="text-[7px] font-bold italic uppercase tracking-wider text-slate-500">
+            Ritmo
+          </div>
+          <div className="font-bold tabular-nums text-slate-200">
             {formatShortLap(strategy.refLapTimeSec)}
           </div>
         </div>
         <div className="text-right">
-          <div className="text-[8px] uppercase text-slate-400">Recarga</div>
+          <div className="text-[7px] font-bold italic uppercase tracking-wider text-slate-500">
+            Recarga
+          </div>
           <div
-            className={`font-semibold tabular-nums ${
+            className={`font-extrabold tabular-nums ${
               strategy.suggestedRefuelL !== null && strategy.suggestedRefuelL > 0.1
                 ? "text-amber-300"
-                : "text-slate-200"
+                : "text-emerald-300"
             }`}
           >
             {strategy.suggestedRefuelL !== null
               ? strategy.suggestedRefuelL > 0.05
-                ? `+${strategy.suggestedRefuelL.toFixed(1)} L`
+                ? `+${strategy.suggestedRefuelL.toFixed(1)}L`
                 : "OK"
               : "N/A"}
           </div>

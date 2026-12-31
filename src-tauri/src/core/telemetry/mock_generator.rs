@@ -346,6 +346,7 @@ impl MockTelemetryGenerator {
 
         raw.flags.green = 1;
         raw.cut_track_warnings = self.cut_track_warnings;
+        raw.incident_points = self.cut_track_warnings * 2;
         raw.completed_laps = self.completed_laps;
         raw.current_lap_valid = if self.current_lap_valid { 1 } else { 0 };
         raw.track_sector = (self.current_sector + 1) as i32;
@@ -504,9 +505,15 @@ impl MockTelemetryGenerator {
         self_entry.driver_info.name = encode_c_utf8("Erich Mock");
         self_entry.driver_info.car_width = 2.02;
         self_entry.driver_info.car_length = 4.63;
+        self_entry.driver_info.rating = 1850.0;
+        self_entry.driver_info.reputation = 82.0;
         self_entry.place = 4;
         self_entry.lap_distance = self.lap_distance_m;
         self_entry.lap_distance_fraction = raw.lap_distance_fraction;
+        self_entry.sector_time_previous_self = self.sector_times_prev;
+        self_entry.sector_time_best_self = [30.2, 34.1, 26.9];
+        self_entry.sector_time_current_self = [30.1, 34.4, -1.0];
+        self_entry.tire_subtype_front = 1; // Medium
         self_entry.position = R3eVec3F32 { x: px, y: 0.0, z: pz };
         self_entry.orientation = R3eVec3F32 {
             x: 0.0,
@@ -530,9 +537,31 @@ impl MockTelemetryGenerator {
             d.driver_info.name = encode_c_utf8(name);
             d.driver_info.car_width = if *class_id == 1703 { 2.02 } else { 1.94 };
             d.driver_info.car_length = if *class_id == 1703 { 4.63 } else { 4.48 };
+            d.driver_info.rating = 1650.0 + (*place as f32) * 120.0;
+            d.driver_info.reputation = 78.0 + (*place as f32) * 1.5;
             d.place = *place;
             d.lap_distance = dist;
             d.lap_distance_fraction = (dist / track_len).clamp(0.0, 1.0);
+            d.sector_time_previous_self = [
+                30.1 + (*place as f32) * 0.12,
+                34.2 + (*place as f32) * 0.15,
+                27.1 + (*place as f32) * 0.08,
+            ];
+            d.sector_time_best_self = [
+                29.9 + (*place as f32) * 0.08,
+                33.9 + (*place as f32) * 0.10,
+                26.8 + (*place as f32) * 0.07,
+            ];
+            d.sector_time_current_self = [
+                29.9 + (*place as f32) * 0.07,
+                34.1 + (*place as f32) * 0.12,
+                -1.0,
+            ];
+            d.tire_subtype_front = match *place % 3 {
+                0 => 0, // Soft
+                1 => 1, // Medium
+                _ => 2, // Hard
+            };
             d.position = R3eVec3F32 { x: ax, y: 0.0, z: az };
             d.orientation = R3eVec3F32 {
                 x: 0.0,
@@ -549,6 +578,7 @@ impl MockTelemetryGenerator {
             raw.all_drivers_data_1[i + 1] = d;
         }
         raw.num_cars = (ai_defs.len() + 1) as i32;
+        raw.best_individual_sector_time_leader = [29.98, 33.98, 26.87];
 
         if let Some(fault) = self.pending_fault.take() {
             match fault {

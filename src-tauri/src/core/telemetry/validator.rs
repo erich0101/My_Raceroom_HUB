@@ -63,6 +63,7 @@ pub struct ValidatedFrame {
     pub track_temp_c: Option<f32>,
     pub car_id: i32,
     pub car_name: String,
+    pub player_name: String,
     pub completed_laps: i32,
     pub lap_distance_m: f32,
     pub lap_time_current_sec: f32,
@@ -72,7 +73,14 @@ pub struct ValidatedFrame {
     pub sector_times_previous: [f32; 3],
     pub current_lap_valid: bool,
     pub cut_track_warnings: i32,
+    pub incident_points: i32,
     pub black_flag: bool,
+    pub flag_yellow: bool,
+    pub flag_blue: bool,
+    pub flag_white: bool,
+    pub flag_checkered: bool,
+    pub flag_black_and_white: bool,
+    pub flag_green: bool,
     pub speed_kmh: f32,
     pub rpm: f32,
     pub max_rpm: f32,
@@ -318,7 +326,14 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         && lap_valid_state != 1
         && lap_valid_state != 2;
     let black_flag = { raw.flags.black } == 1;
+    let flag_yellow = { raw.flags.yellow } == 1;
+    let flag_blue = { raw.flags.blue } == 1;
+    let flag_white = { raw.flags.white } == 1;
+    let flag_checkered = { raw.flags.checkered } == 1;
+    let flag_black_and_white = { raw.flags.black_and_white } == 1;
+    let flag_green = { raw.flags.green } == 1;
     let cut_track_warnings = { raw.cut_track_warnings }.max(0);
+    let incident_points = { raw.incident_points }.max(0);
 
     Ok(ValidatedFrame {
         version_major,
@@ -346,6 +361,7 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         track_temp_c: None,
         car_id: { raw.vehicle_info.model_id },
         car_name: decode_c_utf8(&raw.vehicle_info.name),
+        player_name: decode_c_utf8(&raw.player_name),
         completed_laps: { raw.completed_laps },
         lap_distance_m,
         lap_time_current_sec: lap_time_current_sec.max(0.0),
@@ -363,7 +379,14 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         sector_times_previous,
         current_lap_valid,
         cut_track_warnings,
+        incident_points,
         black_flag,
+        flag_yellow,
+        flag_blue,
+        flag_white,
+        flag_checkered,
+        flag_black_and_white,
+        flag_green,
         speed_kmh: car_speed.max(0.0) * 3.6,
         rpm: engine_rps.max(0.0) * (60.0 / TAU),
         max_rpm: max_engine_rps.max(0.0) * (60.0 / TAU),
