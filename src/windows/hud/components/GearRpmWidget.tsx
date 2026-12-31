@@ -31,6 +31,7 @@ interface GearRpmWidgetProps {
   damageDiag?: DamageDiagnosticSnapshot;
   playerName?: string;
   carName?: string;
+  driverAvatar?: string | null;
   flagBlack?: boolean;
   flagYellow?: boolean;
   flagBlue?: boolean;
@@ -108,6 +109,16 @@ function resolveActiveFlag(props: GearRpmWidgetProps): ActiveFlagDisplay | null 
   return null;
 }
 
+function driverInitials(name?: string): string {
+  const clean = (name || "").trim();
+  if (!clean) return "P";
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
 function formatGear(gear: number): { label: string; color: string } {
   if (gear === -1) return { label: "R", color: "#EF4444" };
   if (gear === 0) return { label: "N", color: "#EAB308" };
@@ -169,6 +180,7 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
     damageDiag,
     playerName,
     carName,
+    driverAvatar,
   } = props;
 
   const activeFlag = resolveActiveFlag(props);
@@ -238,7 +250,7 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
       {/* Visual Flag Alert Banner (floats above cluster when any flag is active) */}
       {activeFlag && (
         <div
-          className={`mb-1.5 ml-[128px] mr-6 flex items-center justify-center gap-2 rounded-[4px] border px-3 py-1 text-[10px] font-extrabold italic uppercase tracking-[0.16em] shadow-lg ${
+          className={`mb-1.5 ml-[128px] mr-[96px] flex items-center justify-center gap-2 rounded-[4px] border px-3 py-1 text-[10px] font-extrabold italic uppercase tracking-[0.16em] shadow-lg ${
             activeFlag.pulse ? "animate-pulse" : ""
           }`}
           style={{
@@ -267,7 +279,7 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
       <div className="relative flex items-center">
         {/* Right Pill Container */}
         <div
-          className="ml-[86px] flex flex-col rounded-r-[48px] border border-white/10 pl-[76px] pr-5 pt-1.5 pb-0 text-white shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
+          className="ml-[86px] mr-[46px] flex flex-col rounded-r-[48px] border border-white/10 pl-[76px] pr-[68px] pt-1.5 pb-0 text-white shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
           style={{
             backgroundColor: "rgba(11, 16, 23, 0.90)",
             backdropFilter: "blur(6px)",
@@ -455,14 +467,10 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
             </div>
           </div>
 
-          {/* Bottom Status Sub-Strip: Driver + Car | Fuel | Grip | Damage */}
-          <div className="-ml-10 mr-3 flex items-center justify-between gap-4 rounded-b-[6px] border-t border-white/10 bg-black/55 px-4 py-1 text-[8.5px] font-semibold tabular-nums text-slate-300">
+          {/* Bottom Status Sub-Strip: Car | Fuel | Grip | Damage */}
+          <div className="-ml-10 mr-2 flex items-center justify-between gap-4 rounded-b-[6px] border-t border-white/10 bg-black/55 px-4 py-1 text-[8.5px] font-semibold tabular-nums text-slate-300">
             <div className="flex min-w-0 items-center gap-1.5 truncate">
-              <span className="truncate font-extrabold italic uppercase text-white">
-                {playerName || "PILOTO"}
-              </span>
-              <span className="text-slate-600">·</span>
-              <span className="max-w-[150px] truncate text-[#38bdf8]">
+              <span className="max-w-[190px] truncate font-bold text-[#38bdf8]">
                 {carName || "—"}
               </span>
             </div>
@@ -604,6 +612,43 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
             </div>
             <div className="mt-0.5 text-[8px] font-bold tabular-nums text-slate-300">
               {Math.round(rpm)}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Overlapping Driver Avatar Medallion (smaller than left 152px tachometer) */}
+        <div className="absolute right-0 top-1/2 flex h-[106px] w-[106px] -translate-y-1/2 flex-col items-center justify-center">
+          <div
+            className="relative h-[104px] w-[104px] overflow-hidden rounded-full border-2 bg-slate-900"
+            style={{
+              borderColor: activeFlag ? activeFlag.ring : "rgba(56, 189, 248, 0.72)",
+              boxShadow: activeFlag
+                ? `0 0 18px ${activeFlag.ring}aa, 0 8px 22px rgba(0,0,0,0.75)`
+                : "0 0 14px rgba(56,189,248,0.28), 0 8px 22px rgba(0,0,0,0.75)",
+            }}
+          >
+            {driverAvatar ? (
+              <img
+                src={driverAvatar}
+                alt={playerName || "Piloto"}
+                className="h-full w-full object-cover object-top"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-slate-950 text-[28px] font-extrabold italic text-slate-200">
+                {driverInitials(playerName)}
+              </div>
+            )}
+          </div>
+
+          <div
+            className="absolute -bottom-2.5 max-w-[118px] -skew-x-[14deg] rounded-[3px] border px-2 py-0.5 shadow-lg"
+            style={{
+              backgroundColor: "rgba(9, 13, 20, 0.96)",
+              borderColor: activeFlag ? activeFlag.ring : "rgba(56, 189, 248, 0.55)",
+            }}
+          >
+            <div className="skew-x-[14deg] truncate text-[8.5px] font-extrabold italic uppercase tracking-wide text-white">
+              {playerName || "PILOTO"}
             </div>
           </div>
         </div>

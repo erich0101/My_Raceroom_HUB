@@ -18,6 +18,16 @@ pub enum FuelEstimateSource {
     LiveMeasured,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum FuelLoadAlert {
+    #[default]
+    Unknown,
+    Short,
+    Optimal,
+    Overloaded,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FuelStrategySnapshot {
@@ -31,6 +41,12 @@ pub struct FuelStrategySnapshot {
     pub time_remaining_sec: Option<f32>,
     pub ref_lap_time_sec: Option<f32>,
     pub suggested_refuel_l: Option<f32>,
+    pub race_target_label: Option<String>,
+    pub race_target_laps: Option<f32>,
+    pub race_fuel_required_l: Option<f32>,
+    pub fuel_delta_vs_target_l: Option<f32>,
+    pub fuel_extra_weight_kg: f32,
+    pub load_alert: FuelLoadAlert,
 }
 
 #[derive(Debug, Default)]
@@ -219,6 +235,42 @@ impl FuelConsumptionTracker {
         leader_best_lap_time_sec: Option<f32>,
         track_length_m: f32,
     ) -> FuelStrategySnapshot {
+        self.snapshot_with_race_plan(
+            fuel_left_l,
+            fuel_capacity_l,
+            2, // default unknown/race
+            session_length_format,
+            session_time_remaining_sec,
+            number_of_laps,
+            [0; 3],
+            [0; 3],
+            completed_laps,
+            lap_distance_fraction,
+            ref_lap_time_sec,
+            sim_fuel_per_lap_l,
+            leader_best_lap_time_sec,
+            track_length_m,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn snapshot_with_race_plan(
+        &self,
+        fuel_left_l: f32,
+        fuel_capacity_l: f32,
+        session_type: i32,
+        session_length_format: i32,
+        session_time_remaining_sec: f32,
+        number_of_laps: i32,
+        race_session_laps: [i32; 3],
+        race_session_minutes: [i32; 3],
+        completed_laps: i32,
+        lap_distance_fraction: f32,
+        ref_lap_time_sec: f32,
+        sim_fuel_per_lap_l: Option<f32>,
+        leader_best_lap_time_sec: Option<f32>,
+        track_length_m: f32,
+    ) -> FuelStrategySnapshot {
         let clamped_left = fuel_left_l.max(0.0);
         let (effective_avg, estimate_source) = self.resolve_fuel_per_lap(sim_fuel_per_lap_l);
         let effective_ref_lap_time =
@@ -231,31 +283,72 @@ impl FuelConsumptionTracker {
             .map(|(laps, lt)| laps * lt);
 
         let ref_lt_for_calc = effective_ref_lap_time.unwrap_or(0.0);
-        let suggested_refuel_l = effective_avg.and_then(|a| {
-            if a <= 0.0 {
-                return None;
-            }
-            let rem_curr_lap = (1.0 - lap_distance_fraction.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+        let is_race_session = session_type == 2; // R3E_SESSION_RACE
+        let planned_race_mins = race_session_minutes[0];
+        let planned_race_laps = race_session_laps[0];
 
+        // Resolve target requirement: in Practice/Qualy/Warmup prefer the upcoming Race format
+        // (`race_session_minutes[0]` / `race_session_laps[0]`) so the driver can verify fuel load before the race!
+        let (race_target_label, race_target_laps) = if !is_race_session
+            && planned_race_mins > 0
+            && ref_lt_for_calc > 1.0
+        {
+            let extra = if session_length_format == 2 { 1.0 } else { 0.0 };
+            let laps = ((planned_race_mins as f32 * 60.0) / ref_lt_for_calc).ceil() + extra;
+            let suffix = if session_length_format == 2 { "+1v" } else { "" };
+            (Some(format!("Carrera {planned_race_mins}m{suffix}")), Some(laps))
+        } else if !is_race_session && planned_race_laps > 0 {
+            (
+                Some(format!("Carrera {planned_race_laps}v")),
+                Some(planned_race_laps as f32),
+            )
+        } else {
+            let rem_curr_lap = (1.0 - lap_distance_fraction.clamp(0.0, 1.0)).clamp(0.0, 1.0);
             if session_time_remaining_sec.is_finite()
                 && session_time_remaining_sec > 0.0
-                && ref_lt_for_calc.is_finite()
-                && ref_lt_for_calc > 0.0
+                && ref_lt_for_calc > 1.0
             {
                 let time_after_curr =
                     (session_time_remaining_sec - rem_curr_lap * ref_lt_for_calc).max(0.0);
-                let extra_lap = if session_length_format == 2 { 1.0 } else { 0.0 };
+                let extra = if session_length_format == 2 { 1.0 } else { 0.0 };
                 let remaining_laps =
-                    rem_curr_lap + (time_after_curr / ref_lt_for_calc).ceil() + extra_lap;
-                Some((remaining_laps * a - clamped_left).max(0.0))
+                    rem_curr_lap + (time_after_curr / ref_lt_for_calc).ceil() + extra;
+                let mins_left = (session_time_remaining_sec / 60.0).ceil() as i32;
+                let tag = if is_race_session { "Resta" } else { "Sesión" };
+                let suffix = if session_length_format == 2 { "+1v" } else { "" };
+                (Some(format!("{tag} {mins_left}m{suffix}")), Some(remaining_laps))
             } else if number_of_laps > 0 {
                 let full_laps_after_curr = (number_of_laps - completed_laps - 1).max(0) as f32;
                 let remaining_laps = rem_curr_lap + full_laps_after_curr;
-                Some((remaining_laps * a - clamped_left).max(0.0))
+                let tag = if is_race_session { "Resta" } else { "Sesión" };
+                (
+                    Some(format!("{tag} {:.0}v", remaining_laps.ceil())),
+                    Some(remaining_laps),
+                )
             } else {
-                None
+                (None, None)
             }
-        });
+        };
+
+        let race_fuel_required_l = effective_avg.zip(race_target_laps).map(|(a, l)| l * a);
+        let fuel_delta_vs_target_l = race_fuel_required_l.map(|req| clamped_left - req);
+        let suggested_refuel_l = fuel_delta_vs_target_l.map(|delta| (-delta).max(0.0));
+        let fuel_extra_weight_kg = fuel_delta_vs_target_l
+            .map(|d| d.max(0.0) * 0.75)
+            .unwrap_or(0.0);
+
+        let load_alert = match (effective_avg, fuel_delta_vs_target_l) {
+            (Some(a), Some(delta)) if a > 0.05 => {
+                if delta < -0.3 {
+                    FuelLoadAlert::Short
+                } else if delta > (a * 2.0).max(5.0) {
+                    FuelLoadAlert::Overloaded
+                } else {
+                    FuelLoadAlert::Optimal
+                }
+            }
+            _ => FuelLoadAlert::Unknown,
+        };
 
         FuelStrategySnapshot {
             fuel_left_l: clamped_left,
@@ -268,6 +361,12 @@ impl FuelConsumptionTracker {
             time_remaining_sec,
             ref_lap_time_sec: effective_ref_lap_time,
             suggested_refuel_l,
+            race_target_label,
+            race_target_laps,
+            race_fuel_required_l,
+            fuel_delta_vs_target_l,
+            fuel_extra_weight_kg,
+            load_alert,
         }
     }
 }
@@ -417,5 +516,70 @@ mod tests {
         );
         assert_eq!(after_reset.estimate_source, FuelEstimateSource::HistoricalDb);
         assert!((after_reset.avg_fuel_per_lap_l.unwrap() - 2.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn practice_mode_alerts_short_optimal_and_overloaded_for_upcoming_race() {
+        let tracker = FuelConsumptionTracker::new();
+        // 30-min + 1-lap race at 90s/lap -> 20 + 1 = 21 laps * 3.0 L = 63.0 L required
+        let short_snap = tracker.snapshot_with_race_plan(
+            45.0,
+            100.0,
+            0, // Practice
+            2, // Time + 1 lap
+            600.0,
+            -1,
+            [0; 3],
+            [30, 0, 0],
+            0,
+            0.0,
+            90.0,
+            Some(3.0),
+            None,
+            3629.0,
+        );
+        assert_eq!(short_snap.race_target_label.as_deref(), Some("Carrera 30m+1v"));
+        assert_eq!(short_snap.load_alert, FuelLoadAlert::Short);
+        assert!((short_snap.race_fuel_required_l.unwrap() - 63.0).abs() < 0.1);
+        assert!((short_snap.fuel_delta_vs_target_l.unwrap() - (-18.0)).abs() < 0.1);
+
+        let opt_snap = tracker.snapshot_with_race_plan(
+            66.0,
+            100.0,
+            0,
+            2,
+            600.0,
+            -1,
+            [0; 3],
+            [30, 0, 0],
+            0,
+            0.0,
+            90.0,
+            Some(3.0),
+            None,
+            3629.0,
+        );
+        assert_eq!(opt_snap.load_alert, FuelLoadAlert::Optimal);
+
+        // Lap-based race (15 laps * 3.0 L = 45.0 L), loaded with 75.0 L -> Overloaded (+30 L, +22.5 kg)
+        let over_snap = tracker.snapshot_with_race_plan(
+            75.0,
+            100.0,
+            0,
+            1, // Laps format
+            600.0,
+            -1,
+            [15, 0, 0],
+            [0; 3],
+            0,
+            0.0,
+            90.0,
+            Some(3.0),
+            None,
+            3629.0,
+        );
+        assert_eq!(over_snap.race_target_label.as_deref(), Some("Carrera 15v"));
+        assert_eq!(over_snap.load_alert, FuelLoadAlert::Overloaded);
+        assert!((over_snap.fuel_extra_weight_kg - 22.5).abs() < 0.2);
     }
 }

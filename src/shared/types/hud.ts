@@ -38,6 +38,7 @@ export interface HudConfigFile {
   pressure_unit: PressureUnit;
   pressure_min_kpa: number;
   pressure_max_kpa: number;
+  driver_avatar?: string | null;
   profiles: Record<string, WidgetsMap>;
 }
 

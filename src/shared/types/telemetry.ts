@@ -7,6 +7,8 @@ export type FuelEstimateSource =
   | "HISTORICAL_DB"
   | "LIVE_MEASURED";
 
+export type FuelLoadAlert = "UNKNOWN" | "SHORT" | "OPTIMAL" | "OVERLOADED";
+
 export interface FuelStrategySnapshot {
   fuelLeftL: number;
   fuelCapacityL: number;
@@ -18,6 +20,12 @@ export interface FuelStrategySnapshot {
   timeRemainingSec: number | null;
   refLapTimeSec: number | null;
   suggestedRefuelL: number | null;
+  raceTargetLabel: string | null;
+  raceTargetLaps: number | null;
+  raceFuelRequiredL: number | null;
+  fuelDeltaVsTargetL: number | null;
+  fuelExtraWeightKg: number;
+  loadAlert: FuelLoadAlert;
 }
 
 export interface ComboFuelStatsSummary {
@@ -212,6 +220,7 @@ export interface LiveTelemetrySnapshot {
   lapTimeCurrentSec: number;
   lapTimeBestSec: number;
   lapTimePreviousSec: number;
+  sessionBestLapSec: number | null;
   currentLapValid: boolean;
   inPitlane: boolean;
   speedKmh: number;

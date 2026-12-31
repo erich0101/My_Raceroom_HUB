@@ -337,7 +337,10 @@ impl MockTelemetryGenerator {
         raw.sector_start_factors.sector3 = 2.0 / 3.0;
 
         raw.session_type = R3E_SESSION_PRACTICE;
-        raw.session_length_format = 0; // time-based session (30 min) for live refuel calc
+        raw.session_length_format = 2; // time + 1 extra lap
+        raw.race_session_minutes = [20, 0, 0];
+        raw.lap_time_best_leader = 90.12;
+        raw.lap_time_best_leader_class = 90.12;
         raw.session_time_duration = 1800.0;
         raw.session_time_remaining = (1800.0 - self.sim_time_sec).max(0.0);
         raw.session_phase = R3E_SESSION_PHASE_GREEN;

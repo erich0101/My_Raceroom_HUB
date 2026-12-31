@@ -4,6 +4,7 @@ interface RelativeWidgetProps {
   entries: RelativeDriverEntry[];
   completedLaps?: number;
   selfLastLapSec?: number;
+  sessionBestLapSec?: number | null;
 }
 
 function classBadge(classId: number): { label: string; color: string } {
@@ -62,6 +63,7 @@ export function RelativeWidget({
   entries,
   completedLaps = 0,
   selfLastLapSec = 0,
+  sessionBestLapSec = null,
 }: RelativeWidgetProps) {
   const selfIdx = entries.findIndex((e) => e.isSelf);
   const self = selfIdx >= 0 ? entries[selfIdx] : null;
@@ -74,13 +76,27 @@ export function RelativeWidget({
   const aheadFill = aheadGap !== null ? Math.max(8, Math.min(100, (1 - aheadGap / 3.5) * 100)) : 0;
   const behindFill = behindGap !== null ? Math.max(8, Math.min(100, (1 - behindGap / 3.5) * 100)) : 0;
 
-  // Determine overall best lap inside visible entries for purple highlight
+  // Determine overall best lap (prefer $R3E session leader best, fallback to fastest visible entry)
   let overallBestLap = Number.POSITIVE_INFINITY;
+  let overallBestDriver: string | null = null;
   for (const row of entries) {
     if (row.bestLapSec !== null && row.bestLapSec > 1 && row.bestLapSec < overallBestLap) {
       overallBestLap = row.bestLapSec;
+      overallBestDriver = row.driverName;
     }
   }
+  const raceBestSec =
+    sessionBestLapSec !== null && sessionBestLapSec > 1
+      ? sessionBestLapSec
+      : Number.isFinite(overallBestLap)
+        ? overallBestLap
+        : null;
+  const raceBestOwner =
+    raceBestSec !== null
+      ? entries.find(
+          (r) => r.bestLapSec !== null && Math.abs(r.bestLapSec - raceBestSec) < 0.05
+        )?.driverName ?? overallBestDriver
+      : null;
 
   return (
     <div
@@ -93,10 +109,27 @@ export function RelativeWidget({
           <span className="italic text-[#22c55e]">
             AHEAD {aheadGap !== null ? `${aheadGap.toFixed(2)}s` : "—"}
           </span>
-          <span className="text-slate-400 tabular-nums">
-            FOR <span className="ml-0.5 text-[9px] font-extrabold text-white">P{self?.place ?? "—"}</span>
-            <span className="mx-2 text-slate-600">·</span>
-            LAP <span className="ml-0.5 text-[9px] font-extrabold text-white">{completedLaps + 1}</span>
+          <span className="flex items-center gap-2 text-slate-400 tabular-nums">
+            <span>
+              FOR <span className="ml-0.5 text-[9px] font-extrabold text-white">P{self?.place ?? "—"}</span>
+            </span>
+            <span className="text-slate-600">·</span>
+            <span>
+              LAP <span className="ml-0.5 text-[9px] font-extrabold text-white">{completedLaps + 1}</span>
+            </span>
+            {raceBestSec !== null && (
+              <>
+                <span className="text-slate-600">·</span>
+                <span className="inline-flex items-center gap-1 rounded-[2px] bg-purple-500/20 px-1.5 py-px text-[8px] font-extrabold text-purple-300">
+                  <span>FL {formatLapShort(raceBestSec)}</span>
+                  {raceBestOwner && (
+                    <span className="max-w-[74px] truncate text-purple-200/80">
+                      ({raceBestOwner})
+                    </span>
+                  )}
+                </span>
+              </>
+            )}
           </span>
           <span className="italic text-[#ef4444]">
             {behindGap !== null ? `${behindGap.toFixed(2)}s` : "—"} BEHIND

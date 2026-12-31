@@ -73,6 +73,8 @@ pub struct HudConfigFile {
     #[serde(default = "default_pressure_max_kpa")]
     pub pressure_max_kpa: f32,
     #[serde(default)]
+    pub driver_avatar: Option<String>,
+    #[serde(default)]
     pub profiles: BTreeMap<String, WidgetsMap>,
 }
 
@@ -223,6 +225,7 @@ pub fn load_or_create_for_resolution(
         pressure_unit: default_pressure_unit(),
         pressure_min_kpa: DEFAULT_PRESSURE_MIN_KPA,
         pressure_max_kpa: DEFAULT_PRESSURE_MAX_KPA,
+        driver_avatar: None,
         profiles,
     };
     save_hud_config(path, &cfg)?;

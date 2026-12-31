@@ -15,7 +15,7 @@ use crate::commands::export_cmd::{
 };
 use crate::commands::hud_cmd::{
     apply_hud_window_click_through, emit_hud_state, export_reference_lap_json_cmd, get_hud_state,
-    load_reference_lap_json_cmd, reset_hud_layout_cmd, save_hud_layout_cmd,
+    load_reference_lap_json_cmd, reset_hud_layout_cmd, save_driver_avatar_cmd, save_hud_layout_cmd,
     save_pressure_window_cmd, set_delta_reference_mode_cmd, set_hud_edit_mode, set_hud_visibility,
     toggle_edit_mode_internal, toggle_hud_edit_mode, toggle_hud_visibility,
     toggle_visibility_internal, HudRuntimeState, HUD_WINDOW_LABEL,
@@ -235,6 +235,7 @@ pub fn run() {
             toggle_hud_visibility,
             save_hud_layout_cmd,
             save_pressure_window_cmd,
+            save_driver_avatar_cmd,
             reset_hud_layout_cmd,
             set_delta_reference_mode_cmd,
             load_reference_lap_json_cmd,

@@ -284,6 +284,12 @@ export function HudRoot() {
     timeRemainingSec: editMode ? 1558 : null,
     refLapTimeSec: editMode ? 91.8 : null,
     suggestedRefuelL: editMode ? 8.5 : null,
+    raceTargetLabel: editMode ? "Carrera 30m+1v" : null,
+    raceTargetLaps: editMode ? 21 : null,
+    raceFuelRequiredL: editMode ? 59.6 : null,
+    fuelDeltaVsTargetL: editMode ? -11.4 : null,
+    fuelExtraWeightKg: 0,
+    loadAlert: editMode ? ("SHORT" as const) : ("UNKNOWN" as const),
   };
   const relativeEntries = snapshot?.relativeEntries ?? (editMode
     ? [
@@ -518,6 +524,7 @@ export function HudRoot() {
           damageDiag={damageDiag}
           playerName={snapshot?.playerName || (editMode ? "Erich Mock" : "")}
           carName={snapshot?.carName || (editMode ? "Porsche 911 GT3 R (992)" : "")}
+          driverAvatar={hudState.config.driver_avatar ?? null}
           flagBlack={snapshot?.flagBlack ?? false}
           flagYellow={snapshot?.flagYellow ?? editMode}
           flagBlue={snapshot?.flagBlue ?? false}
@@ -586,6 +593,7 @@ export function HudRoot() {
           entries={relativeEntries}
           completedLaps={snapshot?.completedLaps ?? (editMode ? 1 : 0)}
           selfLastLapSec={snapshot?.lapTimePreviousSec ?? (editMode ? 91.6 : 0)}
+          sessionBestLapSec={snapshot?.sessionBestLapSec ?? (editMode ? 90.1 : null)}
         />
       </HudWidgetFrame>
 

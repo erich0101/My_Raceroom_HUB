@@ -218,6 +218,41 @@ pub fn save_pressure_window_cmd(
 }
 
 #[tauri::command]
+pub fn save_driver_avatar_cmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    avatar_data_url: Option<String>,
+) -> Result<HudStateDto, String> {
+    let cleaned = match avatar_data_url {
+        Some(raw) => {
+            let trimmed = raw.trim().to_string();
+            if trimmed.is_empty() {
+                None
+            } else {
+                if !trimmed.starts_with("data:image/") {
+                    return Err("Formato de imagen inválido (se esperaba PNG, JPG o WebP)".to_string());
+                }
+                if trimmed.len() > 700_000 {
+                    return Err("La imagen es demasiado grande (máximo 500 KB codificada)".to_string());
+                }
+                Some(trimmed)
+            }
+        }
+        None => None,
+    };
+
+    let (delta_mode, delta_label) = state.delta_store.active_label();
+    let dto = {
+        let mut guard = state.hud.lock().map_err(|e| e.to_string())?;
+        guard.config.driver_avatar = cleaned;
+        save_hud_config(&guard.config_path, &guard.config)?;
+        guard.to_dto(delta_mode, delta_label)
+    };
+    let _ = app.emit(HUD_STATE_EVENT, &dto);
+    Ok(dto)
+}
+
+#[tauri::command]
 pub fn reset_hud_layout_cmd(
     app: AppHandle,
     state: State<'_, AppState>,

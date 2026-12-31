@@ -66,6 +66,7 @@ pub struct LiveTelemetrySnapshot {
     pub lap_time_current_sec: f32,
     pub lap_time_best_sec: f32,
     pub lap_time_previous_sec: f32,
+    pub session_best_lap_sec: Option<f32>,
     pub current_lap_valid: bool,
     pub in_pitlane: bool,
     pub speed_kmh: f32,
@@ -130,6 +131,7 @@ impl From<&ValidatedFrame> for LiveTelemetrySnapshot {
             lap_time_current_sec: f.lap_time_current_sec,
             lap_time_best_sec: f.lap_time_best_sec,
             lap_time_previous_sec: f.lap_time_previous_sec,
+            session_best_lap_sec: f.lap_time_best_leader_sec,
             current_lap_valid: f.current_lap_valid,
             in_pitlane: f.in_pitlane,
             speed_kmh: f.speed_kmh,
@@ -443,12 +445,15 @@ impl TelemetryProcessor {
             .or_else(|| (frame.lap_time_best_sec > 0.0).then_some(frame.lap_time_best_sec))
             .or_else(|| (frame.lap_time_previous_sec > 0.0).then_some(frame.lap_time_previous_sec))
             .unwrap_or(0.0);
-        snap.fuel_strategy = self.fuel_tracker.snapshot_with_estimates(
+        snap.fuel_strategy = self.fuel_tracker.snapshot_with_race_plan(
             frame.fuel_left_l,
             frame.fuel_capacity_l,
+            frame.session_type,
             frame.session_length_format,
             frame.session_time_remaining_sec,
             frame.number_of_laps,
+            frame.race_session_laps,
+            frame.race_session_minutes,
             frame.completed_laps,
             frame.lap_distance_fraction,
             ref_lap_time,

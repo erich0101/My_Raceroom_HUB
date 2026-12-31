@@ -50,8 +50,13 @@ export function FuelWidget({ strategy }: FuelWidgetProps) {
       ? Math.max(0, Math.min(100, (strategy.fuelLeftL / strategy.fuelCapacityL) * 100))
       : 0;
 
-  const isCritical = strategy.lapsRemaining !== null && strategy.lapsRemaining <= 1;
-  const isLow = strategy.lapsRemaining !== null && strategy.lapsRemaining <= 2 && !isCritical;
+  const isShort = strategy.loadAlert === "SHORT";
+  const isOverloaded = strategy.loadAlert === "OVERLOADED";
+  const isCritical =
+    (strategy.lapsRemaining !== null && strategy.lapsRemaining <= 1) || isShort;
+  const isLow =
+    (strategy.lapsRemaining !== null && strategy.lapsRemaining <= 2 && !isCritical) ||
+    isOverloaded;
   const accentColor = isCritical ? "#EF4444" : isLow ? "#EAB308" : "#22C55E";
   const badge = sourceBadge(strategy.estimateSource, strategy.consecutiveCleanLaps);
   const showPendingHint =
@@ -60,7 +65,16 @@ export function FuelWidget({ strategy }: FuelWidgetProps) {
     strategy.consecutiveCleanLaps === 1;
 
   return (
-    <div className="cmrt-panel w-[228px] overflow-hidden text-white select-none">
+    <div
+      className="cmrt-panel w-[238px] overflow-hidden text-white select-none"
+      style={{
+        borderColor: isShort
+          ? "rgba(239,68,68,0.7)"
+          : isOverloaded
+            ? "rgba(234,179,8,0.65)"
+            : "rgba(255,255,255,0.10)",
+      }}
+    >
       {/* Header strip */}
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-1">
         <span className="ti-header">Fuel · Strategy</span>
@@ -121,6 +135,36 @@ export function FuelWidget({ strategy }: FuelWidgetProps) {
           />
         </div>
       </div>
+
+      {/* Pre-race / Race Fuel Load Alert Banner */}
+      {strategy.raceTargetLabel && strategy.loadAlert !== "UNKNOWN" && (
+        <div
+          className={`flex items-center justify-between border-t border-white/10 px-3 py-1 text-[8.5px] font-extrabold tabular-nums ${
+            isShort
+              ? "bg-rose-500/20 text-rose-200"
+              : isOverloaded
+                ? "bg-amber-500/20 text-amber-200"
+                : "bg-emerald-500/15 text-emerald-200"
+          }`}
+        >
+          <span className="truncate uppercase tracking-wider">
+            {isShort
+              ? `FALTA · ${strategy.raceTargetLabel}`
+              : isOverloaded
+                ? `CARGADO · ${strategy.raceTargetLabel}`
+                : `OK · ${strategy.raceTargetLabel}`}
+          </span>
+          <span className="shrink-0 ml-1">
+            {isShort && strategy.fuelDeltaVsTargetL !== null
+              ? `+${Math.abs(strategy.fuelDeltaVsTargetL).toFixed(1)}L`
+              : isOverloaded && strategy.fuelDeltaVsTargetL !== null
+                ? `-${strategy.fuelDeltaVsTargetL.toFixed(1)}L (${strategy.fuelExtraWeightKg.toFixed(1)}kg)`
+                : strategy.fuelDeltaVsTargetL !== null
+                  ? `+${Math.max(0, strategy.fuelDeltaVsTargetL).toFixed(1)}L`
+                  : "OK"}
+          </span>
+        </div>
+      )}
 
       {/* Dark Footer Metrics Strip */}
       <div className="grid grid-cols-3 gap-1 border-t border-white/10 bg-black/45 px-3 py-1.5 text-[10px]">

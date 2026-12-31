@@ -51,6 +51,8 @@ pub struct ValidatedFrame {
     pub session_phase: i32,
     pub session_length_format: i32,
     pub number_of_laps: i32,
+    pub race_session_laps: [i32; 3],
+    pub race_session_minutes: [i32; 3],
     pub session_time_remaining_sec: f32,
     pub position: i32,
     pub track_id: i32,
@@ -154,6 +156,16 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
     let session_phase = { raw.session_phase };
     let session_length_format = { raw.session_length_format };
     let number_of_laps = { raw.number_of_laps };
+    let race_session_laps = [
+        raw.race_session_laps[0],
+        raw.race_session_laps[1],
+        raw.race_session_laps[2],
+    ];
+    let race_session_minutes = [
+        raw.race_session_minutes[0],
+        raw.race_session_minutes[1],
+        raw.race_session_minutes[2],
+    ];
     let session_time_remaining_raw = { raw.session_time_remaining };
     let session_time_remaining_sec = if session_time_remaining_raw.is_finite() {
         session_time_remaining_raw
@@ -345,6 +357,8 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         session_phase,
         session_length_format,
         number_of_laps,
+        race_session_laps,
+        race_session_minutes,
         session_time_remaining_sec,
         position,
         track_id,

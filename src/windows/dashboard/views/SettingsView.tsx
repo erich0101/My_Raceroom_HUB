@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { DeltaReferenceMode, HudStateDto, PressureUnit } from "../../../shared/types/hud";
 
@@ -24,6 +24,8 @@ export function SettingsView({ hudState, dbPath, onHudStateChange }: SettingsVie
   const [minText, setMinText] = useState("25.5");
   const [maxText, setMaxText] = useState("28.3");
   const [notice, setNotice] = useState<string | null>(null);
+  const [avatarNotice, setAvatarNotice] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!hudState) return;
@@ -63,6 +65,58 @@ export function SettingsView({ hudState, dbPath, onHudStateChange }: SettingsVie
     const maxVal = Number.parseFloat(maxText);
     if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) return;
     void saveWindowKpa(displayToKpa(minVal, unit), displayToKpa(maxVal, unit));
+  };
+
+  const handleAvatarSelected = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        const size = 192;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        // Center-crop square keeping upper face area nicely framed
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = Math.max(0, (img.height - side) * 0.25);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+        try {
+          const updated = await invoke<HudStateDto>("save_driver_avatar_cmd", {
+            avatarDataUrl: dataUrl,
+          });
+          onHudStateChange(updated);
+          setAvatarNotice("Foto de piloto guardada localmente en el HUD.");
+        } catch (err) {
+          setAvatarNotice(`Error al guardar foto: ${String(err)}`);
+        }
+      };
+      if (typeof reader.result === "string") {
+        img.src = reader.result;
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleClearAvatar = async () => {
+    try {
+      const updated = await invoke<HudStateDto>("save_driver_avatar_cmd", {
+        avatarDataUrl: null,
+      });
+      onHudStateChange(updated);
+      setAvatarNotice("Foto eliminada (se mostrarán tus iniciales).");
+    } catch (err) {
+      setAvatarNotice(`Error al quitar foto: ${String(err)}`);
+    }
   };
 
   return (
@@ -119,6 +173,58 @@ export function SettingsView({ hudState, dbPath, onHudStateChange }: SettingsVie
             Restablecer layout de esta resolución
           </button>
         </div>
+      </div>
+
+      {/* Driver Profile Photo for HUD Cluster */}
+      <div className="rounded border border-slate-800 bg-slate-900/70 p-4 text-xs space-y-3">
+        <h2 className="text-sm font-medium text-slate-200">
+          Foto de Perfil del Piloto (Overlay Marchas / RPM)
+        </h2>
+        <div className="flex flex-wrap items-center gap-4">
+          {hudState?.config.driver_avatar ? (
+            <img
+              src={hudState.config.driver_avatar}
+              alt="Avatar piloto"
+              className="h-16 w-16 rounded-full border-2 border-sky-400/70 object-cover object-top"
+            />
+          ) : (
+            <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-slate-700 bg-slate-800 text-lg font-bold text-slate-300">
+              P
+            </div>
+          )}
+          <div className="space-y-2">
+            <p className="text-slate-400">
+              Se guarda localmente en <code className="text-slate-300">%APPDATA%\R3ETelemetry\config.json</code>{" "}
+              (nunca se sube a GitHub).
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className="rounded bg-sky-600 px-3 py-1 font-medium text-white hover:bg-sky-500"
+              >
+                Elegir foto (.jpg / .png / .webp)
+              </button>
+              {hudState?.config.driver_avatar && (
+                <button
+                  type="button"
+                  onClick={() => void handleClearAvatar()}
+                  className="rounded border border-slate-700 bg-slate-800 px-3 py-1 text-slate-200 hover:bg-slate-700"
+                >
+                  Quitar foto
+                </button>
+              )}
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleAvatarSelected}
+                className="hidden"
+              />
+            </div>
+          </div>
+        </div>
+        {avatarNotice && <p className="text-emerald-300">{avatarNotice}</p>}
       </div>
 
       {/* Hot Pressure Window for Per-Wheel Grip Root-Cause Diagnostics */}
