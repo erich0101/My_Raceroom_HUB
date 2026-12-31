@@ -586,23 +586,23 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
             </g>
           </svg>
 
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-1">
-            <div className="text-[7px] font-bold uppercase tracking-[0.16em] text-slate-400">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-5">
+            <div className="text-[6.5px] font-bold uppercase tracking-[0.16em] text-slate-400">
               Gear
             </div>
             <div
-              className="text-[34px] font-extrabold leading-none tabular-nums"
+              className="text-[30px] font-extrabold leading-none tabular-nums"
               style={{ color: gearDisplay.color }}
             >
               {gearDisplay.label}
             </div>
-            <div className="mt-2.5 text-[14px] font-bold leading-none tabular-nums text-white">
+            <div className="mt-1.5 text-[13px] font-bold leading-none tabular-nums text-white">
               {Math.round(speedKmh)}
             </div>
-            <div className="text-[6.5px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="text-[6px] font-semibold uppercase tracking-wider text-slate-400">
               km/h
             </div>
-            <div className="mt-1 text-[8.5px] font-bold tabular-nums text-slate-300">
+            <div className="mt-0.5 text-[8px] font-bold tabular-nums text-slate-300">
               {Math.round(rpm)}
             </div>
           </div>

@@ -84,7 +84,7 @@ export function RelativeWidget({
 
   return (
     <div
-      className="w-[624px] overflow-hidden rounded-[6px] border border-white/10 text-white select-none shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+      className="w-[672px] overflow-hidden rounded-[6px] border border-white/10 text-white select-none shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
       style={{ backgroundColor: "rgba(11, 14, 19, 0.92)", backdropFilter: "blur(6px)" }}
     >
       {/* Compact Top Battle Bar */}

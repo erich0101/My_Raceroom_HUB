@@ -14,13 +14,13 @@ Construida con **Tauri v2 + Rust** en el backend y **React + TypeScript + Tailwi
 
 ## Vistas previas
 
-> *Nota: imágenes ilustrativas generadas del diseño del HUD y del panel de escritorio.*
+> *Capturas reales de los componentes de la aplicación renderizados con datos de demostración.*
 
 ### HUD Overlay Transparente (Estilo Track Impulse)
-![Vista previa del HUD Overlay](docs/images/hud-overview.jpg)
+![Vista previa del HUD Overlay](docs/images/hud-overview.png)
 
 ### Dashboard de Escritorio y Análisis
-![Vista previa del Dashboard](docs/images/dashboard-overview.jpg)
+![Vista previa del Dashboard](docs/images/dashboard-overview.png)
 
 ---
 
