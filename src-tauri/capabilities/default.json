@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for the main dashboard and transparent HUD overlay windows",
+  "windows": ["main", "hud"],
+  "permissions": ["core:default"]
+}

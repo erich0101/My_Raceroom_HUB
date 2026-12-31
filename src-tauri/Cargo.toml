@@ -1,0 +1,31 @@
+[package]
+name = "r3e-telemetry-app"
+version = "0.1.0"
+description = "Standalone RaceRoom Racing Experience Telemetry & SQLite WAL Collector (Phase 1)"
+edition = "2021"
+
+[lib]
+name = "r3e_telemetry_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "r3e-telemetry-app"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Memory",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
