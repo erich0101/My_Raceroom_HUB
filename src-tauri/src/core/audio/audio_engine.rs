@@ -11,8 +11,8 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
 use super::piper_driver::{
-    detect_tts_backend, list_installed_voices, play_beep, speak_offline, InstalledVoiceInfo,
-    TtsBackend,
+    count_cached_wavs, detect_tts_backend, list_installed_voices, play_beep, speak_offline,
+    InstalledVoiceInfo, TtsBackend,
 };
 use super::priority_queue::{AudioItem, AudioMode, AudioPriority, PriorityAudioQueue};
 
@@ -33,6 +33,7 @@ pub struct AudioStatusDto {
     pub mode: AudioMode,
     pub backend_label: String,
     pub selected_voice: Option<String>,
+    pub cached_phrases_count: usize,
     pub available_voices: Vec<InstalledVoiceInfo>,
     pub recent_messages: Vec<EngineerLogEntry>,
 }
@@ -135,7 +136,21 @@ impl AudioEngineHandle {
     }
 
     pub fn status(&self) -> AudioStatusDto {
-        let available_voices = list_installed_voices();
+        let cached_phrases_count = count_cached_wavs();
+        let mut available_voices = list_installed_voices();
+        if cached_phrases_count > 0 {
+            available_voices.insert(
+                0,
+                InstalledVoiceInfo {
+                    id: "elevenlabs_cache_george".to_string(),
+                    label: format!(
+                        "George — ElevenLabs Caché ({cached_phrases_count} frases + fallback Piper)"
+                    ),
+                    locale: "es".to_string(),
+                    file_name: "tts_cache".to_string(),
+                },
+            );
+        }
         let (mode, backend_label, selected_voice, recent_messages) = self
             .shared
             .lock()
@@ -157,6 +172,7 @@ impl AudioEngineHandle {
             mode,
             backend_label,
             selected_voice,
+            cached_phrases_count,
             available_voices,
             recent_messages,
         }

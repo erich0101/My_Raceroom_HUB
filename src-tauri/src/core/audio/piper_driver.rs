@@ -24,22 +24,28 @@ pub enum TtsBackend {
         exe_path: PathBuf,
         model_path: PathBuf,
         voice_id: String,
+        use_cache: bool,
     },
-    WindowsSapi,
+    WindowsSapi {
+        use_cache: bool,
+    },
 }
 
 impl TtsBackend {
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Piper { .. } => "Piper TTS Offline",
-            Self::WindowsSapi => "Windows SAPI Offline (Español)",
+            Self::Piper { use_cache: true, .. } => "George (ElevenLabs Caché + fallback Piper)",
+            Self::Piper { use_cache: false, .. } => "Piper TTS Offline",
+            Self::WindowsSapi { use_cache: true } => "George (ElevenLabs Caché + fallback SAPI)",
+            Self::WindowsSapi { use_cache: false } => "Windows SAPI Offline (Español)",
         }
     }
 
     pub fn voice_id(&self) -> Option<&str> {
         match self {
             Self::Piper { voice_id, .. } => Some(voice_id.as_str()),
-            Self::WindowsSapi => None,
+            Self::WindowsSapi { use_cache: true } => Some("elevenlabs_cache_george"),
+            Self::WindowsSapi { use_cache: false } => None,
         }
     }
 }
@@ -151,9 +157,31 @@ pub fn list_installed_voices() -> Vec<InstalledVoiceInfo> {
 /// otherwise returns Windows SAPI.
 pub fn detect_tts_backend(preferred_voice: Option<&str>) -> TtsBackend {
     let dirs = piper_candidate_dirs();
+    let pref_trimmed = preferred_voice.map(str::trim).filter(|s| !s.is_empty());
 
-    // First pass: look for explicit preferred voice
-    if let Some(pref) = preferred_voice.map(str::trim).filter(|s| !s.is_empty()) {
+    // Special virtual voice: George ElevenLabs local WAV cache (with best Piper voice as fallback)
+    if pref_trimmed == Some("elevenlabs_cache_george")
+        || (pref_trimmed.is_none() && count_cached_wavs() > 0)
+    {
+        let voices = list_installed_voices();
+        if let Some(best) = voices.first() {
+            for dir in &dirs {
+                let exe = dir.join("piper.exe");
+                let model = dir.join(&best.file_name);
+                if exe.is_file() && model.is_file() {
+                    return TtsBackend::Piper {
+                        exe_path: exe,
+                        model_path: model,
+                        voice_id: "elevenlabs_cache_george".to_string(),
+                        use_cache: true,
+                    };
+                }
+            }
+        }
+    }
+
+    // First pass: look for explicit preferred Piper voice (disable George cache so voice stays 100% consistent)
+    if let Some(pref) = pref_trimmed {
         let target_name = if pref.ends_with(".onnx") {
             pref.to_string()
         } else {
@@ -172,6 +200,7 @@ pub fn detect_tts_backend(preferred_voice: Option<&str>) -> TtsBackend {
                     exe_path: exe,
                     model_path: model,
                     voice_id,
+                    use_cache: false,
                 };
             }
         }
@@ -188,12 +217,16 @@ pub fn detect_tts_backend(preferred_voice: Option<&str>) -> TtsBackend {
                     exe_path: exe,
                     model_path: model,
                     voice_id: best.id.clone(),
+                    use_cache: false,
                 };
             }
         }
     }
 
-    TtsBackend::WindowsSapi
+    TtsBackend::WindowsSapi {
+        use_cache: pref_trimmed == Some("elevenlabs_cache_george")
+            || (pref_trimmed.is_none() && count_cached_wavs() > 0),
+    }
 }
 
 /// Generates a crisp 16-bit mono PCM sine wave WAV in memory (smooth 4 ms fade-in/out).
@@ -280,32 +313,86 @@ pub fn phrase_cache_key(text: &str) -> String {
     format!("{hash:016x}")
 }
 
-fn tts_cache_dir() -> PathBuf {
+pub fn tts_cache_dir() -> PathBuf {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .map(|d| d.join("R3ETelemetry").join("tts_cache"))
         .unwrap_or_else(|| PathBuf::from("tts_cache"))
 }
 
+fn tts_cache_candidate_dirs() -> Vec<PathBuf> {
+    let mut dirs = vec![
+        tts_cache_dir(),
+        PathBuf::from("assets/tts_cache"),
+        PathBuf::from("src-tauri/assets/tts_cache"),
+        PathBuf::from("../assets/tts_cache"),
+    ];
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            dirs.push(parent.join("assets/tts_cache"));
+            if let Some(grandparent) = parent.parent() {
+                dirs.push(grandparent.join("assets/tts_cache"));
+            }
+        }
+    }
+    dirs
+}
+
+fn find_cached_wav(key: &str) -> Option<PathBuf> {
+    let file_name = format!("{key}.wav");
+    for dir in tts_cache_candidate_dirs() {
+        let candidate = dir.join(&file_name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Counts unique pre-generated local WAV files across `%APPDATA%\R3ETelemetry\tts_cache\`
+/// and repository-bundled `assets/tts_cache/`.
+pub fn count_cached_wavs() -> usize {
+    let mut seen = std::collections::HashSet::new();
+    for dir in tts_cache_candidate_dirs() {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|x| x.to_str()) == Some("wav") {
+                if let Some(name) = p.file_name().and_then(|x| x.to_str()) {
+                    seen.insert(name.to_string());
+                }
+            }
+        }
+    }
+    seen.len()
+}
+
 /// Speaks a phrase synchronously on the dedicated audio worker thread (never on the 60 Hz loop).
-/// Checks the local pre-generated WAV cache (`%APPDATA%\R3ETelemetry\tts_cache\<hash>.wav`) first.
+/// Checks the local pre-generated WAV cache (`tts_cache/<hash>.wav`) when the George cache voice is active.
 pub fn speak_offline(backend: &TtsBackend, text: &str) {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return;
     }
 
-    // 1. Check local pre-generated WAV cache (e.g. cached ElevenLabs phrases) for instant offline playback
-    let cached_wav = tts_cache_dir().join(format!("{}.wav", phrase_cache_key(trimmed)));
-    if cached_wav.is_file() {
-        #[cfg(target_os = "windows")]
-        if let Ok(bytes) = std::fs::read(&cached_wav) {
-            const SND_MEMORY: u32 = 0x0004;
-            const SND_NODEFAULT: u32 = 0x0002;
-            unsafe {
-                PlaySoundW(bytes.as_ptr() as *const u16, 0, SND_MEMORY | SND_NODEFAULT);
+    // 1. Check local/bundled pre-generated WAV cache ONLY when the George cache voice is selected
+    let should_use_cache = matches!(
+        backend,
+        TtsBackend::Piper { use_cache: true, .. } | TtsBackend::WindowsSapi { use_cache: true }
+    );
+    if should_use_cache {
+        if let Some(cached_wav) = find_cached_wav(&phrase_cache_key(trimmed)) {
+            #[cfg(target_os = "windows")]
+            if let Ok(bytes) = std::fs::read(&cached_wav) {
+                const SND_MEMORY: u32 = 0x0004;
+                const SND_NODEFAULT: u32 = 0x0002;
+                unsafe {
+                    PlaySoundW(bytes.as_ptr() as *const u16, 0, SND_MEMORY | SND_NODEFAULT);
+                }
+                return;
             }
-            return;
         }
     }
 
@@ -358,7 +445,7 @@ pub fn speak_offline(backend: &TtsBackend, text: &str) {
             }
             speak_windows_sapi(trimmed);
         }
-        TtsBackend::WindowsSapi => speak_windows_sapi(trimmed),
+        TtsBackend::WindowsSapi { .. } => speak_windows_sapi(trimmed),
     }
 }
 

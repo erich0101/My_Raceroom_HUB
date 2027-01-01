@@ -52,6 +52,7 @@ export interface AudioStatusDto {
   mode: AudioMode;
   backendLabel: string;
   selectedVoice: string | null;
+  cachedPhrasesCount: number;
   availableVoices: InstalledVoiceInfo[];
   recentMessages: EngineerLogEntry[];
 }

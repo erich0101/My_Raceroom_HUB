@@ -47,8 +47,12 @@ pub struct RaceEngineerTracker {
     hot_alarm_latched: bool,
     critical_alarm_latched: bool,
     last_pressure_advice: Option<Instant>,
-    prev_damage_repair_rec: bool,
     prev_max_damage_pct: f32,
+    last_damage_announced_lap: Option<i32>,
+    prev_blue_flag: bool,
+    last_blue_flag_alert: Option<Instant>,
+    last_reputation_ahead_car: Option<i32>,
+    last_reputation_behind_car: Option<i32>,
 }
 
 impl RaceEngineerTracker {
@@ -125,6 +129,48 @@ impl RaceEngineerTracker {
         }
         self.prev_yellow_active = frame.flag_yellow;
 
+        // 2b. Blue flag alert (lapped traffic approaching from behind)
+        let blue_flag_active = is_blue_flag_threat(frame.flag_blue, relative);
+        if blue_flag_active {
+            let new_blue = !self.prev_blue_flag;
+            let repeat_ok = self
+                .last_blue_flag_alert
+                .map(|t| now.duration_since(t) >= Duration::from_secs(15))
+                .unwrap_or(true);
+            if new_blue || repeat_ok {
+                audio.submit_speech(
+                    AudioPriority::Critical,
+                    "BLUE_FLAG",
+                    "Bandera azul. El auto de atrás te va a doblar, déjalo pasar.",
+                );
+                self.last_blue_flag_alert = Some(now);
+            }
+        }
+        self.prev_blue_flag = blue_flag_active;
+
+        // 2c. Rival reputation alerts (ahead & behind within 2.5 s)
+        let (ahead_entry, behind_entry) = extract_adjacent_entries(relative);
+        if let Some(ahead) = ahead_entry.filter(|e| e.time_delta_sec.abs() <= 2.5) {
+            if self.last_reputation_ahead_car != Some(ahead.car_number) {
+                if let Some((prio, msg)) = classify_rival_reputation(ahead.reputation, true) {
+                    audio.submit_speech(prio, "REPUTATION", msg);
+                }
+                self.last_reputation_ahead_car = Some(ahead.car_number);
+            }
+        } else {
+            self.last_reputation_ahead_car = None;
+        }
+        if let Some(behind) = behind_entry.filter(|e| e.time_delta_sec.abs() <= 2.5) {
+            if self.last_reputation_behind_car != Some(behind.car_number) {
+                if let Some((prio, msg)) = classify_rival_reputation(behind.reputation, false) {
+                    audio.submit_speech(prio, "REPUTATION", msg);
+                }
+                self.last_reputation_behind_car = Some(behind.car_number);
+            }
+        } else {
+            self.last_reputation_behind_car = None;
+        }
+
         // 3. Critical low-fuel reserve (< 1.5 laps)
         if let Some(exact_laps) = fuel.laps_remaining_exact {
             if exact_laps < 1.5 && !self.critical_fuel_warned && !frame.in_pitlane {
@@ -139,7 +185,8 @@ impl RaceEngineerTracker {
             }
         }
 
-        // 4. Practice / Qualify pre-race fuel check (short / overloaded + race laps)
+        // 4. Practice / Qualify pre-race fuel check (short / overloaded)
+        // Uses static phrasing matching cached George WAVs; exact liters/laps stay in HUD & log.
         let is_race = frame.session_type == R3E_SESSION_RACE;
         if !is_race && matches!(fuel.load_alert, FuelLoadAlert::Short | FuelLoadAlert::Overloaded) {
             let changed = fuel.load_alert != self.prev_fuel_alert;
@@ -148,23 +195,10 @@ impl RaceEngineerTracker {
                 .map(|t| now.duration_since(t) >= Duration::from_secs(75))
                 .unwrap_or(true);
             if changed || cooldown_ok {
-                let target = fuel.race_target_label.as_deref().unwrap_or("la carrera");
-                let total_laps_txt = fuel
-                    .race_target_laps
-                    .map(|l| format!(" (aprox {} vueltas)", l.ceil() as i32))
-                    .unwrap_or_default();
-                let delta = fuel.fuel_delta_vs_target_l.unwrap_or(0.0);
                 let text = match fuel.load_alert {
-                    FuelLoadAlert::Short => format!(
-                        "Combustible bajo para {target}{total_laps_txt}. Te faltan {:.1} litros.",
-                        delta.abs()
-                    ),
-                    FuelLoadAlert::Overloaded => format!(
-                        "Vas cargado de más para {target}{total_laps_txt}. Te sobran {:.1} litros, unos {:.0} kilos extra.",
-                        delta.abs(),
-                        fuel.fuel_extra_weight_kg
-                    ),
-                    _ => String::new(),
+                    FuelLoadAlert::Short => "Combustible bajo para la carrera.",
+                    FuelLoadAlert::Overloaded => "Vas cargado de más para la carrera.",
+                    _ => "",
                 };
                 if !text.is_empty() {
                     audio.submit_speech(AudioPriority::Warning, "FUEL_PREP", text);
@@ -174,26 +208,27 @@ impl RaceEngineerTracker {
         }
         self.prev_fuel_alert = fuel.load_alert;
 
-        // 5. Damage received + aerodynamic/suspension consequences (and pit repair confirmation)
+        // 5. Damage received + full consequence checklist ONLY after each new impact
+        // (then repeated solely when starting a new lap — see section 8).
         let max_dmg = damage.total_max_damage_pct;
-        if max_dmg >= self.prev_max_damage_pct + 2.0
-            || (damage.repair_recommended && !self.prev_damage_repair_rec)
-        {
+        if max_dmg >= self.prev_max_damage_pct + 2.0 {
             let prio = if damage.repair_recommended || max_dmg >= 15.0 {
                 AudioPriority::Critical
             } else {
                 AudioPriority::Warning
             };
-            let text = build_damage_callout(damage);
-            audio.submit_speech(prio, "DAMAGE", text);
+            for line in build_post_impact_consequence_callouts(damage) {
+                audio.submit_speech(prio, "DAMAGE", line);
+            }
+            self.last_damage_announced_lap = Some(frame.completed_laps);
         } else if self.prev_max_damage_pct >= 5.0 && max_dmg < 2.0 {
             audio.submit_speech(
                 AudioPriority::Info,
                 "DAMAGE",
                 "Auto reparado en boxes, daños en cero.",
             );
+            self.last_damage_announced_lap = None;
         }
-        self.prev_damage_repair_rec = damage.repair_recommended;
         self.prev_max_damage_pct = max_dmg;
 
         // 6. Tyre thermal state with 6°C hysteresis
@@ -345,6 +380,21 @@ impl RaceEngineerTracker {
                 format!("Vuelta {lap_num} completada. Vas {pos}. {remaining_txt}"),
             );
 
+            // Repeat active damage summary once per new lap (skip if already announced on this lap).
+            if damage.total_max_damage_pct >= 2.0
+                && self.last_damage_announced_lap != Some(frame.completed_laps)
+            {
+                let prio = if damage.repair_recommended || damage.total_max_damage_pct >= 15.0 {
+                    AudioPriority::Critical
+                } else {
+                    AudioPriority::Warning
+                };
+                for line in build_post_impact_consequence_callouts(damage) {
+                    audio.submit_speech(prio, "DAMAGE", line);
+                }
+                self.last_damage_announced_lap = Some(frame.completed_laps);
+            }
+
             // Practice hot tire pressure advice after >= 1 completed lap
             if !is_race && lap_num >= 1 {
                 let cooldown_ok = self
@@ -415,58 +465,119 @@ pub fn classify_yellow_flag(
     }
 }
 
-fn extract_adjacent_gaps(relative: &[RelativeDriverEntry]) -> (Option<f32>, Option<f32>) {
+fn extract_adjacent_entries(
+    relative: &[RelativeDriverEntry],
+) -> (Option<&RelativeDriverEntry>, Option<&RelativeDriverEntry>) {
     let Some(self_idx) = relative.iter().position(|e| e.is_self) else {
         return (None, None);
     };
-    let ahead = (self_idx > 0).then(|| relative[self_idx - 1].time_delta_sec.abs());
-    let behind = (self_idx + 1 < relative.len()).then(|| relative[self_idx + 1].time_delta_sec.abs());
+    let ahead = (self_idx > 0).then(|| &relative[self_idx - 1]);
+    let behind = (self_idx + 1 < relative.len()).then(|| &relative[self_idx + 1]);
     (ahead, behind)
+}
+
+fn extract_adjacent_gaps(relative: &[RelativeDriverEntry]) -> (Option<f32>, Option<f32>) {
+    let (ahead, behind) = extract_adjacent_entries(relative);
+    (
+        ahead.map(|e| e.time_delta_sec.abs()),
+        behind.map(|e| e.time_delta_sec.abs()),
+    )
+}
+
+/// Returns `true` when RaceRoom signals a blue flag or when the immediate rival behind is at least
+/// one lap ahead and closing within 2.0 s.
+pub fn is_blue_flag_threat(flag_blue: bool, relative: &[RelativeDriverEntry]) -> bool {
+    if flag_blue {
+        return true;
+    }
+    let (_, behind) = extract_adjacent_entries(relative);
+    behind
+        .map(|e| e.laps_diff > 0 && e.time_delta_sec.abs() <= 2.0)
+        .unwrap_or(false)
+}
+
+/// Classifies a nearby rival's RaceRoom reputation score into a static Spanish callout.
+/// Returns `None` for neutral ratings (`65.0..80.0`) or missing reputation.
+pub fn classify_rival_reputation(
+    reputation: Option<f32>,
+    is_ahead: bool,
+) -> Option<(AudioPriority, &'static str)> {
+    let rep = reputation.filter(|v| v.is_finite())?;
+    if rep < 65.0 {
+        let msg = if is_ahead {
+            "Precaución, el piloto de adelante tiene mala reputación."
+        } else {
+            "Precaución, el piloto de atrás tiene mala reputación."
+        };
+        Some((AudioPriority::Warning, msg))
+    } else if rep >= 80.0 {
+        let msg = if is_ahead {
+            "El piloto de adelante tiene buena reputación."
+        } else {
+            "El piloto de atrás tiene buena reputación."
+        };
+        Some((AudioPriority::Info, msg))
+    } else {
+        None
+    }
+}
+
+/// Builds the 4 static Spanish phrases spoken after every newly detected impact:
+/// 1) Primary impact / box recommendation
+/// 2) Downforce & top speed loss vs intact
+/// 3) Braking earlier vs unchanged
+/// 4) Steering failure / pull vs intact
+pub fn build_post_impact_consequence_callouts(damage: &DamageDiagnosticSnapshot) -> Vec<&'static str> {
+    let primary = if damage.repair_recommended {
+        "Daño importante detectado. Conviene entrar a boxes."
+    } else {
+        "Nuevo golpe detectado."
+    };
+    let aero_and_speed = if damage.aero_control.downforce_loss_pct >= 2.0
+        || damage.aero_control.est_top_speed_loss_kmh >= 1.5
+    {
+        "Pierdes carga aerodinámica y velocidad punta."
+    } else {
+        "Carga aerodinámica y velocidad punta intactas."
+    };
+    let braking = if damage.aero_control.est_high_speed_brake_extend_m >= 2.0 {
+        "Debes frenar antes en las curvas."
+    } else {
+        "Distancia de frenada sin cambios."
+    };
+    let steering = if damage.suspension.damage_pct >= 2.0 || damage.steering_pull_deg.abs() >= 1.5 {
+        "Tendrás falla en la dirección, el volante queda torcido."
+    } else {
+        "Dirección intacta."
+    };
+    vec![primary, aero_and_speed, braking, steering]
 }
 
 pub fn build_damage_callout(damage: &DamageDiagnosticSnapshot) -> String {
     use crate::core::telemetry::damage::AeroHandlingTendency;
-    let mut parts = Vec::new();
-    let header = if damage.repair_recommended {
-        format!("Daño importante: {}.", damage.primary_summary)
-    } else {
-        format!("Daño recibido: {}.", damage.primary_summary)
-    };
-    parts.push(header);
-
+    // Static phrases match cached George WAVs in `%APPDATA%\R3ETelemetry\tts_cache\`
+    // so every damage & consequence callout uses the exact George voice offline.
+    if damage.repair_recommended {
+        return "Daño importante detectado. Conviene entrar a boxes.".to_string();
+    }
     match damage.aero_control.tendency {
         AeroHandlingTendency::HighSpeedUndersteer => {
-            parts.push("Tendrás subviraje en curvas rápidas.".to_string());
+            "Daño delantero. Tendrás subviraje en curvas rápidas.".to_string()
         }
         AeroHandlingTendency::HighSpeedOversteer => {
-            parts.push("Tendrás sobreviraje en curvas rápidas.".to_string());
+            "Daño trasero. Tendrás sobreviraje en curvas rápidas.".to_string()
         }
         AeroHandlingTendency::StraightDragLoss => {
-            parts.push("Perderás carga y velocidad punta.".to_string());
+            "Daño aerodinámico. Perderás velocidad punta en recta.".to_string()
         }
-        AeroHandlingTendency::Neutral => {}
+        AeroHandlingTendency::Neutral => {
+            if damage.suspension.damage_pct >= 2.0 || damage.steering_pull_deg.abs() >= 1.5 {
+                "Daño en suspensión. Cuidado con la dirección.".to_string()
+            } else {
+                "Daño mecánico detectado. Cuida el auto.".to_string()
+            }
+        }
     }
-
-    if damage.aero_control.est_top_speed_loss_kmh >= 1.5 {
-        parts.push(format!(
-            "Pierdes unos {:.0} kilómetros por hora en recta.",
-            damage.aero_control.est_top_speed_loss_kmh
-        ));
-    }
-    if damage.aero_control.est_high_speed_brake_extend_m >= 2.0 {
-        parts.push(format!(
-            "Frena {:.0} metros antes.",
-            damage.aero_control.est_high_speed_brake_extend_m
-        ));
-    }
-    if damage.steering_pull_deg.abs() >= 1.5 {
-        parts.push("El volante quedó torcido en recta.".to_string());
-    }
-    if damage.repair_recommended {
-        parts.push("Conviene entrar a boxes.".to_string());
-    }
-
-    parts.join(" ")
 }
 
 pub fn build_pressure_advice(pressures_kpa: [f32; 4], min_kpa: f32, max_kpa: f32) -> Option<String> {
@@ -528,19 +639,103 @@ mod tests {
     #[test]
     fn builds_damage_callout_with_aero_and_braking_consequences() {
         let mut dmg = DamageDiagnosticSnapshot::default();
-        dmg.repair_recommended = true;
-        dmg.primary_summary = "Alerón Del. -18% · Susp. FL -11%".to_string();
         dmg.aero_control.tendency =
             crate::core::telemetry::damage::AeroHandlingTendency::HighSpeedUndersteer;
-        dmg.aero_control.est_top_speed_loss_kmh = 4.7;
-        dmg.aero_control.est_high_speed_brake_extend_m = 7.2;
-        dmg.steering_pull_deg = 2.4;
+        assert_eq!(
+            build_damage_callout(&dmg),
+            "Daño delantero. Tendrás subviraje en curvas rápidas."
+        );
 
-        let msg = build_damage_callout(&dmg);
-        assert!(msg.contains("subviraje"));
-        assert!(msg.contains("5 kilómetros"));
-        assert!(msg.contains("7 metros"));
-        assert!(msg.contains("torcido"));
-        assert!(msg.contains("boxes"));
+        dmg.repair_recommended = true;
+        assert_eq!(
+            build_damage_callout(&dmg),
+            "Daño importante detectado. Conviene entrar a boxes."
+        );
+    }
+
+    #[test]
+    fn builds_four_part_post_impact_consequence_report() {
+        let mut dmg = DamageDiagnosticSnapshot::default();
+        let intact = build_post_impact_consequence_callouts(&dmg);
+        assert_eq!(intact.len(), 4);
+        assert_eq!(intact[0], "Nuevo golpe detectado.");
+        assert_eq!(intact[1], "Carga aerodinámica y velocidad punta intactas.");
+        assert_eq!(intact[2], "Distancia de frenada sin cambios.");
+        assert_eq!(intact[3], "Dirección intacta.");
+
+        dmg.repair_recommended = true;
+        dmg.aero_control.downforce_loss_pct = 8.5;
+        dmg.aero_control.est_top_speed_loss_kmh = 4.2;
+        dmg.aero_control.est_high_speed_brake_extend_m = 5.0;
+        dmg.suspension.damage_pct = 6.0;
+        dmg.steering_pull_deg = -2.4;
+        let severe = build_post_impact_consequence_callouts(&dmg);
+        assert_eq!(severe[0], "Daño importante detectado. Conviene entrar a boxes.");
+        assert_eq!(severe[1], "Pierdes carga aerodinámica y velocidad punta.");
+        assert_eq!(severe[2], "Debes frenar antes en las curvas.");
+        assert_eq!(
+            severe[3],
+            "Tendrás falla en la dirección, el volante queda torcido."
+        );
+    }
+
+    #[test]
+    fn classifies_rival_reputation_ahead_and_behind() {
+        assert_eq!(
+            classify_rival_reputation(Some(58.0), true),
+            Some((
+                AudioPriority::Warning,
+                "Precaución, el piloto de adelante tiene mala reputación."
+            ))
+        );
+        assert_eq!(
+            classify_rival_reputation(Some(60.0), false),
+            Some((
+                AudioPriority::Warning,
+                "Precaución, el piloto de atrás tiene mala reputación."
+            ))
+        );
+        assert_eq!(
+            classify_rival_reputation(Some(88.0), true),
+            Some((
+                AudioPriority::Info,
+                "El piloto de adelante tiene buena reputación."
+            ))
+        );
+        assert_eq!(
+            classify_rival_reputation(Some(82.0), false),
+            Some((
+                AudioPriority::Info,
+                "El piloto de atrás tiene buena reputación."
+            ))
+        );
+        assert_eq!(classify_rival_reputation(Some(72.0), true), None);
+        assert_eq!(classify_rival_reputation(None, false), None);
+    }
+
+    #[test]
+    fn detects_blue_flag_threat_from_flag_or_lapped_car_behind() {
+        let mk = |car_number: i32, is_self: bool, delta: f32, laps_diff: i32| RelativeDriverEntry {
+            place: 1,
+            car_number,
+            driver_name: "Driver".to_string(),
+            class_id: 1,
+            time_delta_sec: delta,
+            laps_diff,
+            in_pitlane: false,
+            is_self,
+            rating: Some(1500.0),
+            reputation: Some(75.0),
+            last_lap_sec: None,
+            best_lap_sec: None,
+            sector_states: [0, 0, 0],
+            tyre_subtype: 0,
+        };
+        let same_lap = vec![mk(10, true, 0.0, 0), mk(20, false, -1.2, 0)];
+        assert!(!is_blue_flag_threat(false, &same_lap));
+        assert!(is_blue_flag_threat(true, &same_lap));
+
+        let lapped_behind = vec![mk(10, true, 0.0, 0), mk(20, false, -1.5, 1)];
+        assert!(is_blue_flag_threat(false, &lapped_behind));
     }
 }

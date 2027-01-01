@@ -85,13 +85,13 @@ impl PriorityAudioQueue {
             AudioPriority::Critical => {
                 // Critical alerts supersede pending INFO chatter immediately.
                 self.info.clear();
-                if self.critical.len() >= 4 {
+                if self.critical.len() >= 8 {
                     self.critical.pop_front();
                 }
                 self.critical.push_back(item);
             }
             AudioPriority::Warning => {
-                if self.warning.len() >= 4 {
+                if self.warning.len() >= 8 {
                     self.warning.pop_front();
                 }
                 self.warning.push_back(item);
