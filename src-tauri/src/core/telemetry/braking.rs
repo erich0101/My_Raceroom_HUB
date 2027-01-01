@@ -472,17 +472,15 @@ pub fn extract_zones_from_samples(
 }
 
 fn forward_track_dist(from_m: f32, to_m: f32, track_len: f32) -> f32 {
-    if !track_len.is_finite() || track_len <= 0.0 {
+    if !from_m.is_finite() || !to_m.is_finite() || !track_len.is_finite() || track_len <= 0.0 {
         return 0.0;
     }
-    let mut d = to_m - from_m;
-    while d < 0.0 {
-        d += track_len;
+    let wrapped = (to_m - from_m).rem_euclid(track_len);
+    if wrapped.is_finite() {
+        wrapped
+    } else {
+        0.0
     }
-    while d >= track_len {
-        d -= track_len;
-    }
-    d
 }
 
 #[derive(Debug, Default)]

@@ -415,14 +415,14 @@ pub fn classify_yellow_flag(
             "Bandera amarilla en pista, precaución.".to_string(),
         ));
     }
-    let mut delta = y_dist - self_dist_m;
+    if !self_dist_m.is_finite() || !y_dist.is_finite() {
+        return Some((
+            AudioPriority::Warning,
+            "Bandera amarilla en pista, precaución.".to_string(),
+        ));
+    }
     let half = track_length_m * 0.5;
-    while delta > half {
-        delta -= track_length_m;
-    }
-    while delta < -half {
-        delta += track_length_m;
-    }
+    let delta = (y_dist - self_dist_m + half).rem_euclid(track_length_m) - half;
 
     if delta >= 0.0 && delta <= 600.0 {
         Some((

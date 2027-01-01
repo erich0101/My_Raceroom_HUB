@@ -87,18 +87,18 @@ pub fn world_to_local_radar(
 }
 
 fn wrap_circular_delta(delta: f32, period: f32) -> f32 {
-    if !period.is_finite() || period <= 0.0 {
+    if !delta.is_finite() || !period.is_finite() || period <= 0.0 || delta.abs() > period * 100.0 {
         return 0.0;
     }
     let half = period * 0.5;
-    let mut d = delta;
-    while d > half {
-        d -= period;
+    let wrapped = (delta + half).rem_euclid(period) - half;
+    if wrapped <= -half {
+        wrapped + period
+    } else if wrapped.is_finite() {
+        wrapped
+    } else {
+        0.0
     }
-    while d <= -half {
-        d += period;
-    }
-    d
 }
 
 fn estimate_time_delta(
@@ -362,6 +362,15 @@ mod tests {
     use super::*;
     use crate::core::telemetry::r3e_binding::{encode_c_utf8, R3eDriverData};
     use std::f32::consts::FRAC_PI_2;
+
+    #[test]
+    fn wrap_circular_delta_handles_extreme_values_without_looping() {
+        assert_eq!(wrap_circular_delta(f32::MAX, 3600.0), 0.0);
+        assert_eq!(wrap_circular_delta(-1.0e35, 3600.0), 0.0);
+        assert_eq!(wrap_circular_delta(f32::NAN, 3600.0), 0.0);
+        assert!((wrap_circular_delta(3590.0, 3600.0) - (-10.0)).abs() < 1e-3);
+        assert!((wrap_circular_delta(-3590.0, 3600.0) - 10.0).abs() < 1e-3);
+    }
 
     #[test]
     fn truncates_utf8_names_to_12_chars_safely() {
