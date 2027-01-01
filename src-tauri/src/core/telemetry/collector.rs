@@ -320,6 +320,7 @@ pub struct TelemetryProcessor {
     seeded_combo_key: Option<(i32, i32, i32)>,
     track_length_m: f32,
     prev_frame: Option<ValidatedFrame>,
+    consecutive_distance_rejects: u32,
     prev_cut_warnings: i32,
     lap_acc: Option<ActiveLapAccumulator>,
     frames_read: u64,
@@ -371,6 +372,7 @@ impl TelemetryProcessor {
             seeded_combo_key: None,
             track_length_m: 0.0,
             prev_frame: None,
+            consecutive_distance_rejects: 0,
             prev_cut_warnings: 0,
             lap_acc: None,
             frames_read: 0,
@@ -614,15 +616,33 @@ impl TelemetryProcessor {
         if let Some(prev) = self.prev_frame.as_ref() {
             match classify_distance_transition(prev, &frame) {
                 DistanceTransition::CorruptDistanceJump => {
-                    // Discard this single corrupted frame without advancing `prev_frame` (Section 4.2)
-                    self.frames_rejected += 1;
+                    self.consecutive_distance_rejects += 1;
+                    // Discard isolated single-frame glitches (up to 3 frames / ~50 ms).
+                    // If the jump persists, re-sync `prev_frame` instead of deadlocking forever.
+                    if self.consecutive_distance_rejects <= 3 {
+                        self.frames_rejected += 1;
+                        self.last_error = Some(format!(
+                            "Discarded corrupt distance jump: {:.1} m -> {:.1} m",
+                            prev.lap_distance_m, frame.lap_distance_m
+                        ));
+                        return;
+                    }
+                    self.consecutive_distance_rejects = 0;
                     self.last_error = Some(format!(
-                        "Discarded corrupt distance jump: {:.1} m -> {:.1} m",
+                        "Re-synced persistent distance jump: {:.1} m -> {:.1} m",
                         prev.lap_distance_m, frame.lap_distance_m
                     ));
+                    if let Some(acc) = self.lap_acc.as_mut() {
+                        acc.reset(&frame);
+                        acc.is_valid = false;
+                        acc.push_frame(&frame);
+                    }
+                    self.lap_invalidated_by_cut = false;
+                    self.prev_frame = Some(frame);
                     return;
                 }
                 DistanceTransition::TeleportOrReset => {
+                    self.consecutive_distance_rejects = 0;
                     // Discard active lap samples and reset accumulator (Section 11.2)
                     self.fuel_tracker.record_teleport_or_abort();
                     self.last_error = Some(format!(
@@ -642,6 +662,7 @@ impl TelemetryProcessor {
                     return;
                 }
                 DistanceTransition::FinishLineCrossing => {
+                    self.consecutive_distance_rejects = 0;
                     self.commit_completed_lap(&frame);
                     if let Some(acc) = self.lap_acc.as_mut() {
                         acc.reset(&frame);
@@ -655,7 +676,9 @@ impl TelemetryProcessor {
                     self.prev_frame = Some(frame);
                     return;
                 }
-                DistanceTransition::NormalAdvance => {}
+                DistanceTransition::NormalAdvance => {
+                    self.consecutive_distance_rejects = 0;
+                }
             }
         }
 
@@ -756,6 +779,7 @@ impl TelemetryProcessor {
     pub fn handle_disconnect(&mut self, reason: Option<String>) {
         self.flush_aborted_lap_and_end_session();
         self.prev_frame = None;
+        self.consecutive_distance_rejects = 0;
         self.seeded_combo_key = None;
         self.damage_tracker.reset();
         self.engineer_tracker.reset();

@@ -142,6 +142,14 @@ fn ensure_finite(value: f32, field: &'static str) -> Result<f32, ValidationError
     }
 }
 
+fn sanitize_finite(value: f32, fallback: f32) -> f32 {
+    if value.is_finite() {
+        value
+    } else {
+        fallback
+    }
+}
+
 /// Validates and converts a packed `R3eShared` block into an aligned `ValidatedFrame`.
 pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationError> {
     let version_major = { raw.version_major };
@@ -217,9 +225,9 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         (time_delta_best_raw.is_finite() && time_delta_best_raw > -999.0)
             .then_some(time_delta_best_raw);
 
-    let acc_x = ensure_finite(raw.local_acceleration.x, "local_acceleration.x")?;
-    let _acc_y = ensure_finite(raw.local_acceleration.y, "local_acceleration.y")?;
-    let acc_z = ensure_finite(raw.local_acceleration.z, "local_acceleration.z")?;
+    let acc_x = sanitize_finite(raw.local_acceleration.x, 0.0);
+    let _acc_y = sanitize_finite(raw.local_acceleration.y, 0.0);
+    let acc_z = sanitize_finite(raw.local_acceleration.z, 0.0);
 
     let mut tyre_temp_zones_c = [[0.0f32; R3E_TIRE_TEMP_INDEX_MAX]; R3E_TIRE_INDEX_MAX];
     let mut tyre_temp_avg_c = [0.0f32; R3E_TIRE_INDEX_MAX];
@@ -251,10 +259,7 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         let mut sum = 0.0f32;
         let mut valid_zones = 0u32;
         for z in 0..R3E_TIRE_TEMP_INDEX_MAX {
-            let t = ensure_finite(
-                raw.tire_temp[i].current_temp[z],
-                "tire_temp.current_temp",
-            )?;
+            let t = sanitize_finite(raw.tire_temp[i].current_temp[z], -1.0);
             let clamped = t.max(0.0);
             tyre_temp_zones_c[i][z] = clamped;
             if t >= 0.0 {
@@ -268,32 +273,32 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
             0.0
         };
 
-        let p = ensure_finite(raw.tire_pressure[i], "tire_pressure")?;
+        let p = sanitize_finite(raw.tire_pressure[i], 0.0);
         tyre_pressure_kpa[i] = p.max(0.0);
 
-        let w = ensure_finite(raw.tire_wear[i], "tire_wear")?;
+        let w = sanitize_finite(raw.tire_wear[i], -1.0);
         tyre_wear_pct[i] = if w < 0.0 {
             100.0
         } else {
             w.clamp(0.0, 1.0) * 100.0
         };
 
-        let bt = ensure_finite(raw.brake_temp[i].current_temp, "brake_temp.current_temp")?;
+        let bt = sanitize_finite(raw.brake_temp[i].current_temp, 0.0);
         brake_temp_c[i] = bt.max(0.0);
 
-        let g = ensure_finite(raw.tire_grip[i], "tire_grip")?;
+        let g = sanitize_finite(raw.tire_grip[i], -1.0);
         tyre_grip[i] = g;
 
-        let d = ensure_finite(raw.tire_dirt[i], "tire_dirt")?;
+        let d = sanitize_finite(raw.tire_dirt[i], 0.0);
         tyre_dirt[i] = d.max(0.0);
 
         tyre_flatspot[i] = raw.tire_flatspot[i];
         tyre_on_mtrl[i] = raw.tire_on_mtrl[i];
 
-        let ts = ensure_finite(raw.tire_speed[i], "tire_speed")?;
+        let ts = sanitize_finite(raw.tire_speed[i], -1.0);
         tyre_speed_ms[i] = if ts >= 0.0 { ts } else if ts <= -1.5 { ts.abs() } else { -1.0 };
 
-        let tl = ensure_finite(raw.tire_load[i], "tire_load")?;
+        let tl = sanitize_finite(raw.tire_load[i], -1.0);
         tyre_load_n[i] = if tl >= 0.0 { tl } else { -1.0 };
 
         let rh = { raw.player.ride_height[i] };
@@ -312,14 +317,8 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
     let mut sector_times_previous = [0.0f32; 3];
     let mut sector_times_best_self = [0.0f32; 3];
     for s in 0..3 {
-        sector_times_current[s] = ensure_finite(
-            raw.sector_time_current_self[s],
-            "sector_time_current_self",
-        )?;
-        sector_times_previous[s] = ensure_finite(
-            raw.sector_time_previous_self[s],
-            "sector_time_previous_self",
-        )?;
+        sector_times_current[s] = sanitize_finite(raw.sector_time_current_self[s], 0.0);
+        sector_times_previous[s] = sanitize_finite(raw.sector_time_previous_self[s], 0.0);
         let bs = raw.sector_time_best_self[s];
         sector_times_best_self[s] = if bs.is_finite() && bs > 0.5 { bs } else { 0.0 };
     }
@@ -684,24 +683,18 @@ mod tests {
 
         let mut raw = make_valid_raw();
         raw.tire_temp[2].current_temp[1] = f32::NAN;
-        assert!(matches!(
-            validate_raw_frame(&raw),
-            Err(ValidationError::NonFiniteValue("tire_temp.current_temp"))
-        ));
+        let frame = validate_raw_frame(&raw).expect("secondary tire_temp NaN should sanitize");
+        assert_eq!(frame.tyre_temp_zones_c[2][1], 0.0);
 
         let mut raw = make_valid_raw();
         raw.tire_wear[0] = f32::INFINITY;
-        assert!(matches!(
-            validate_raw_frame(&raw),
-            Err(ValidationError::NonFiniteValue("tire_wear"))
-        ));
+        let frame = validate_raw_frame(&raw).expect("secondary tire_wear Inf should sanitize");
+        assert_eq!(frame.tyre_wear_pct[0], 100.0);
 
         let mut raw = make_valid_raw();
         raw.brake_temp[3].current_temp = f32::NAN;
-        assert!(matches!(
-            validate_raw_frame(&raw),
-            Err(ValidationError::NonFiniteValue("brake_temp.current_temp"))
-        ));
+        let frame = validate_raw_frame(&raw).expect("secondary brake_temp NaN should sanitize");
+        assert_eq!(frame.brake_temp_c[3], 0.0);
 
         let mut raw = make_valid_raw();
         raw.throttle_raw = f32::NAN;
@@ -712,10 +705,8 @@ mod tests {
 
         let mut raw = make_valid_raw();
         raw.local_acceleration.x = f32::INFINITY;
-        assert!(matches!(
-            validate_raw_frame(&raw),
-            Err(ValidationError::NonFiniteValue("local_acceleration.x"))
-        ));
+        let frame = validate_raw_frame(&raw).expect("secondary local_acceleration Inf should sanitize");
+        assert_eq!(frame.g_lat, 0.0);
     }
 
     #[test]
