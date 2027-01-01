@@ -43,6 +43,15 @@ fn default_damage_diag_layout() -> WidgetLayout {
     }
 }
 
+fn default_replay_card_layout() -> WidgetLayout {
+    WidgetLayout {
+        x: 640.0,
+        y: 820.0,
+        scale: 1.0,
+        visible: true,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WidgetLayout {
     pub x: f32,
@@ -64,6 +73,8 @@ pub struct WidgetsMap {
     pub brake_alert: WidgetLayout,
     #[serde(default = "default_damage_diag_layout")]
     pub damage_diag: WidgetLayout,
+    #[serde(default = "default_replay_card_layout")]
+    pub replay_card: WidgetLayout,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -156,6 +167,7 @@ pub fn default_widgets_for_resolution(width: u32, height: u32) -> WidgetsMap {
         },
         brake_alert: default_brake_alert_layout(),
         damage_diag: default_damage_diag_layout(),
+        replay_card: default_replay_card_layout(),
     };
 
     if width == 2560 && height == 1440 {
@@ -190,6 +202,7 @@ pub fn default_widgets_for_resolution(width: u32, height: u32) -> WidgetsMap {
         radar: scale_widget(base.radar),
         brake_alert: scale_widget(base.brake_alert),
         damage_diag: scale_widget(base.damage_diag),
+        replay_card: scale_widget(base.replay_card),
     }
 }
 
@@ -212,11 +225,18 @@ pub fn load_or_create_for_resolution(
             .entry(parsed.resolution.clone())
             .or_insert_with(|| parsed.widgets.clone());
 
-        let widgets = parsed
+        let mut widgets = parsed
             .profiles
             .get(&key)
             .cloned()
             .unwrap_or_else(|| default_widgets_for_resolution(width, height));
+
+        // Guarantee newly added widgets are always visible inside the active screen bounds.
+        let sw = width.max(640) as f32;
+        let sh = height.max(480) as f32;
+        widgets.replay_card = clamp_widget(widgets.replay_card, sw, sh);
+        widgets.brake_alert = clamp_widget(widgets.brake_alert, sw, sh);
+        widgets.damage_diag = clamp_widget(widgets.damage_diag, sw, sh);
 
         parsed.resolution = key.clone();
         parsed.widgets = widgets.clone();

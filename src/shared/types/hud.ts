@@ -7,7 +7,8 @@ export type WidgetId =
   | "relative"
   | "radar"
   | "brake_alert"
-  | "damage_diag";
+  | "damage_diag"
+  | "replay_card";
 
 export type DeltaReferenceMode = "session_best" | "historical_best" | "loaded_file";
 
@@ -30,6 +31,7 @@ export interface WidgetsMap {
   radar: WidgetLayout;
   brake_alert: WidgetLayout;
   damage_diag: WidgetLayout;
+  replay_card?: WidgetLayout;
 }
 
 export type AudioMode = "silent" | "beeps_critical" | "full";

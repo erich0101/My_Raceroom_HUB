@@ -46,6 +46,7 @@ pub struct ValidatedFrame {
     pub version_minor: i32,
     pub game_paused: bool,
     pub game_in_menus: bool,
+    pub game_in_replay: bool,
     pub in_pitlane: bool,
     pub session_type: i32,
     pub session_phase: i32,
@@ -160,6 +161,7 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
 
     let game_paused = { raw.game_paused } == 1;
     let game_in_menus = { raw.game_in_menus } == 1;
+    let game_in_replay = { raw.game_in_replay } == 1;
     let game_player_in_garage = { raw.game_player_in_garage } == 1;
     let in_pitlane = { raw.in_pitlane } == 1;
 
@@ -361,6 +363,7 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         version_minor,
         game_paused,
         game_in_menus: game_in_menus || game_player_in_garage,
+        game_in_replay,
         in_pitlane,
         session_type,
         session_phase,

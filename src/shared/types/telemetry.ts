@@ -202,6 +202,7 @@ export interface LiveTelemetrySnapshot {
   trackLengthM: number;
   carName: string;
   playerName: string;
+  inReplay: boolean;
   flagBlack: boolean;
   flagYellow: boolean;
   flagBlue: boolean;

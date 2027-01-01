@@ -50,6 +50,7 @@ pub struct LiveTelemetrySnapshot {
     pub track_length_m: f32,
     pub car_name: String,
     pub player_name: String,
+    pub in_replay: bool,
     pub flag_black: bool,
     pub flag_yellow: bool,
     pub flag_blue: bool,
@@ -115,6 +116,7 @@ impl From<&ValidatedFrame> for LiveTelemetrySnapshot {
             track_length_m: f.track_length_m,
             car_name: f.car_name.clone(),
             player_name: f.player_name.clone(),
+            in_replay: f.game_in_replay,
             flag_black: f.black_flag,
             flag_yellow: f.flag_yellow,
             flag_blue: f.flag_blue,
@@ -509,6 +511,13 @@ impl TelemetryProcessor {
             &wheel_inputs,
         );
         snap.damage_diag = self.damage_tracker.evaluate(&frame);
+        if frame.game_in_replay {
+            // Replay mode: publish minimal live snapshot for the dedicated Replay HUD card,
+            // but keep race engineer silent and never record laps/sessions to SQLite.
+            self.last_snapshot = Some(snap);
+            self.state = CollectorState::OnTrack;
+            return;
+        }
         if let Some(ref audio) = self.audio_handle {
             self.engineer_tracker.evaluate(
                 Instant::now(),

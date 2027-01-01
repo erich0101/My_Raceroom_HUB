@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { resolveBrandSlug } from "../../../shared/utils/brandLogos";
 import type {
   BrakingAlertSnapshot,
   DamageDiagnosticSnapshot,
@@ -227,6 +229,14 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
   const effectivePos =
     position > 0 ? position : selfIdx >= 0 ? relativeEntries[selfIdx].place : 0;
   const gripPct = brakingAlert ? Math.round(brakingAlert.effectiveGripPct) : 100;
+  const [brandLogoFailed, setBrandLogoFailed] = useState(false);
+  const brandSlug = resolveBrandSlug(carName ?? "");
+  const brandLogoSrc = brandSlug && !brandLogoFailed ? `/brand-logos/${brandSlug}.svg` : null;
+
+  useEffect(() => {
+    setBrandLogoFailed(false);
+  }, [brandSlug]);
+
   const dmgPct = damageDiag ? Math.round(damageDiag.totalMaxDamagePct) : 0;
 
   const fuelMinsText =
@@ -465,9 +475,17 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
             </div>
           </div>
 
-          {/* Bottom Status Sub-Strip: Car | Fuel | Grip | Damage */}
+          {/* Bottom Status Sub-Strip: Car (+ Official Brand Logo) | Fuel | Grip | Damage */}
           <div className="-ml-10 mr-2 flex items-center justify-between gap-4 rounded-b-[6px] border-t border-white/10 bg-black/55 px-4 py-1 text-[8.5px] font-semibold tabular-nums text-slate-300">
             <div className="flex min-w-0 items-center gap-1.5 truncate">
+              {brandLogoSrc && (
+                <img
+                  src={brandLogoSrc}
+                  alt={brandSlug ?? ""}
+                  onError={() => setBrandLogoFailed(true)}
+                  className="h-3.5 w-3.5 shrink-0 object-contain opacity-95"
+                />
+              )}
               <span className="max-w-[190px] truncate font-bold text-[#38bdf8]">
                 {carName || "—"}
               </span>

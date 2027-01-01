@@ -16,6 +16,7 @@ import { GearRpmWidget } from "./components/GearRpmWidget";
 import { PedalWidget } from "./components/PedalWidget";
 import { RadarWidget } from "./components/RadarWidget";
 import { RelativeWidget } from "./components/RelativeWidget";
+import { ReplayOverlayCard } from "./components/ReplayOverlayCard";
 import { TyreBrakeWidget } from "./components/TyreBrakeWidget";
 import { useHudTelemetry } from "./hooks/useHudTelemetry";
 
@@ -29,6 +30,7 @@ const WIDGET_LABELS: Record<WidgetId, string> = {
   radar: "Radar",
   brake_alert: "Alerta Frenada / Grip",
   damage_diag: "Daños / Control Aero",
+  replay_card: "Replay (Piloto / Pista / Auto)",
 };
 
 interface WidgetFrameProps {
@@ -246,6 +248,36 @@ export function HudRoot() {
 
   if (!showWidgets) {
     return <div className="h-screen w-screen overflow-hidden bg-transparent pointer-events-none" />;
+  }
+
+  const replayCardLayout: WidgetLayout = draftWidgets.replay_card ?? {
+    x: Math.max(40, Math.round((hudState.monitorWidth - 520) / 2)),
+    y: Math.max(40, hudState.monitorHeight - 150),
+    scale: 1.0,
+    visible: true,
+  };
+
+  // Dedicated minimal Replay overlay card (keeps all 9 live race widgets untouched)
+  if (!editMode && snapshot?.inReplay) {
+    return (
+      <div className="h-screen w-screen overflow-hidden bg-transparent pointer-events-none">
+        <HudWidgetFrame
+          id="replay_card"
+          layout={replayCardLayout}
+          editMode={false}
+          onChange={handleWidgetChange}
+          onCommit={handleWidgetCommit}
+        >
+          <ReplayOverlayCard
+            playerName={snapshot.playerName}
+            driverAvatar={hudState.config.driver_avatar ?? null}
+            trackName={snapshot.trackName}
+            layoutName={snapshot.layoutName}
+            carName={snapshot.carName}
+          />
+        </HudWidgetFrame>
+      </div>
+    );
   }
 
   // Fallback preview data when editing layout offline (no simulator connected)
@@ -629,6 +661,25 @@ export function HudRoot() {
       >
         <DamageAeroWidget diag={damageDiag} />
       </HudWidgetFrame>
+
+      {/* Widget 10 (Solo en Replay o en Modo Edición): Tarjeta Replay */}
+      {editMode && (
+        <HudWidgetFrame
+          id="replay_card"
+          layout={replayCardLayout}
+          editMode={editMode}
+          onChange={handleWidgetChange}
+          onCommit={handleWidgetCommit}
+        >
+          <ReplayOverlayCard
+            playerName={snapshot?.playerName || "Piloto Replay"}
+            driverAvatar={hudState.config.driver_avatar ?? null}
+            trackName={snapshot?.trackName || "Hockenheimring"}
+            layoutName={snapshot?.layoutName || "Grand Prix"}
+            carName={snapshot?.carName || "Porsche 911 GT3 R (992)"}
+          />
+        </HudWidgetFrame>
+      )}
     </div>
   );
 }

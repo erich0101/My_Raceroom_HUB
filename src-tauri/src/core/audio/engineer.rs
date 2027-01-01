@@ -81,7 +81,7 @@ impl RaceEngineerTracker {
     ) {
         audio.update_driving_context(frame.brake_pct, frame.g_lon);
 
-        if frame.game_in_menus || frame.game_paused || frame.track_id <= 0 {
+        if frame.game_in_menus || frame.game_paused || frame.game_in_replay || frame.track_id <= 0 {
             return;
         }
 
