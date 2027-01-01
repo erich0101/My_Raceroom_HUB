@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
+use crate::core::audio::audio_engine::AudioEngineHandle;
+use crate::core::audio::engineer::RaceEngineerTracker;
 use crate::core::db::batch_writer::{BatchWriterHandle, CompletedLapPayload};
 use crate::core::db::repository::NewSessionRecord;
 
@@ -308,6 +310,8 @@ pub struct TelemetryProcessor {
     fuel_tracker: FuelConsumptionTracker,
     braking_tracker: BrakingTracker,
     damage_tracker: DamageDiagnosticTracker,
+    engineer_tracker: RaceEngineerTracker,
+    audio_handle: Option<AudioEngineHandle>,
     grip_config: GripConfigStore,
     active_setup_id: Arc<AtomicI64>,
     state: CollectorState,
@@ -341,12 +345,24 @@ impl TelemetryProcessor {
         grip_config: GripConfigStore,
         active_setup_id: Arc<AtomicI64>,
     ) -> Self {
+        Self::with_services(writer, delta_store, grip_config, active_setup_id, None)
+    }
+
+    pub fn with_services(
+        writer: BatchWriterHandle,
+        delta_store: DeltaReferenceStore,
+        grip_config: GripConfigStore,
+        active_setup_id: Arc<AtomicI64>,
+        audio_handle: Option<AudioEngineHandle>,
+    ) -> Self {
         Self {
             writer,
             delta_store,
             fuel_tracker: FuelConsumptionTracker::new(),
             braking_tracker: BrakingTracker::new(),
             damage_tracker: DamageDiagnosticTracker::new(),
+            engineer_tracker: RaceEngineerTracker::new(),
+            audio_handle,
             grip_config,
             active_setup_id,
             state: CollectorState::Disconnected,
@@ -491,6 +507,19 @@ impl TelemetryProcessor {
             &wheel_inputs,
         );
         snap.damage_diag = self.damage_tracker.evaluate(&frame);
+        if let Some(ref audio) = self.audio_handle {
+            self.engineer_tracker.evaluate(
+                Instant::now(),
+                &frame,
+                &snap.fuel_strategy,
+                &snap.relative_entries,
+                &snap.braking_alert,
+                &snap.damage_diag,
+                pressure_min_kpa,
+                pressure_max_kpa,
+                audio,
+            );
+        }
         self.last_snapshot = Some(snap);
 
         if frame.game_in_menus {
@@ -558,6 +587,7 @@ impl TelemetryProcessor {
                             .update_zones_from_samples(&seed, frame.track_length_m, None);
                     }
                     self.damage_tracker.reset();
+                    self.engineer_tracker.reset();
                     self.prev_cut_warnings = frame.cut_track_warnings;
                     self.lap_invalidated_by_cut = false;
                     let mut acc = ActiveLapAccumulator::new(&frame);
@@ -728,6 +758,7 @@ impl TelemetryProcessor {
         self.prev_frame = None;
         self.seeded_combo_key = None;
         self.damage_tracker.reset();
+        self.engineer_tracker.reset();
         self.last_snapshot = None;
         self.state = CollectorState::Disconnected;
         if let Some(msg) = reason {
@@ -796,6 +827,24 @@ impl TelemetryCollector {
         grip_config: GripConfigStore,
         active_setup_id: Arc<AtomicI64>,
     ) -> Self {
+        Self::spawn_with_services(
+            mapping_name,
+            writer,
+            delta_store,
+            grip_config,
+            active_setup_id,
+            None,
+        )
+    }
+
+    pub fn spawn_with_services(
+        mapping_name: impl Into<String>,
+        writer: BatchWriterHandle,
+        delta_store: DeltaReferenceStore,
+        grip_config: GripConfigStore,
+        active_setup_id: Arc<AtomicI64>,
+        audio_handle: Option<AudioEngineHandle>,
+    ) -> Self {
         let mapping_name = mapping_name.into();
         let stop_flag = Arc::new(AtomicBool::new(false));
         let runtime = Arc::new(RwLock::new(CollectorRuntimeSnapshot::default()));
@@ -808,11 +857,12 @@ impl TelemetryCollector {
             .name("r3e-telemetry-collector".to_string())
             .spawn(move || {
                 let mut reader = SharedMemoryReader::new(&name_clone);
-                let mut processor = TelemetryProcessor::with_delta_store(
+                let mut processor = TelemetryProcessor::with_services(
                     writer,
                     delta_store,
                     grip_config,
                     active_setup_id,
+                    audio_handle,
                 );
                 let mut next_tick = Instant::now();
                 let mut alive_check_counter: u32 = 0;

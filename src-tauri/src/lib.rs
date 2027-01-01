@@ -14,11 +14,13 @@ use crate::commands::export_cmd::{
     save_ai_export_files_cmd,
 };
 use crate::commands::hud_cmd::{
-    apply_hud_window_click_through, emit_hud_state, export_reference_lap_json_cmd, get_hud_state,
-    load_reference_lap_json_cmd, reset_hud_layout_cmd, save_driver_avatar_cmd, save_hud_layout_cmd,
-    save_pressure_window_cmd, set_delta_reference_mode_cmd, set_hud_edit_mode, set_hud_visibility,
-    toggle_edit_mode_internal, toggle_hud_edit_mode, toggle_hud_visibility,
-    toggle_visibility_internal, HudRuntimeState, HUD_WINDOW_LABEL,
+    apply_hud_window_click_through, emit_hud_state, export_reference_lap_json_cmd,
+    get_audio_status_cmd, get_hud_state, load_reference_lap_json_cmd, reset_hud_layout_cmd,
+    save_driver_avatar_cmd, save_hud_layout_cmd, save_pressure_window_cmd, set_audio_mode_cmd,
+    set_delta_reference_mode_cmd, set_engineer_voice_cmd, set_hud_edit_mode, set_hud_visibility,
+    test_brake_beep_cmd,
+    test_engineer_voice_cmd, toggle_edit_mode_internal, toggle_hud_edit_mode,
+    toggle_hud_visibility, toggle_visibility_internal, HudRuntimeState, HUD_WINDOW_LABEL,
 };
 use crate::commands::setup_cmd::{
     assign_session_setup_cmd, clone_setup_cmd, create_setup_cmd, delete_setup_cmd,
@@ -28,6 +30,8 @@ use crate::commands::telemetry_cmd::{
     get_collector_status, list_combo_fuel_stats_cmd, list_session_laps_cmd, list_sessions_cmd,
     start_mock_telemetry, stop_mock_telemetry, AppState,
 };
+use crate::core::audio::audio_engine::AudioEngine;
+use crate::core::audio::priority_queue::AudioMode;
 use crate::core::db::batch_writer::BatchWriter;
 use crate::core::db::connection::default_db_path;
 use crate::core::hud::config::{default_hud_config_path, load_or_create_for_resolution};
@@ -64,12 +68,18 @@ pub fn run() {
         initial_cfg.pressure_max_kpa,
     );
     let active_setup_id = Arc::new(std::sync::atomic::AtomicI64::new(0));
-    let collector = TelemetryCollector::spawn_with_delta(
+    let audio_engine = AudioEngine::spawn(
+        AudioMode::from_config_str(&initial_cfg.audio_mode),
+        initial_cfg.selected_voice.as_deref(),
+    );
+    let audio_handle = audio_engine.handle();
+    let collector = TelemetryCollector::spawn_with_services(
         R3E_SHARED_MEMORY_NAME,
         writer_handle.clone(),
         delta_store.clone(),
         grip_config.clone(),
         Arc::clone(&active_setup_id),
+        Some(audio_handle.clone()),
     );
 
     let app_state = AppState {
@@ -88,6 +98,8 @@ pub fn run() {
             hotkey_warning: None,
         }),
         hotkeys: Mutex::new(None),
+        audio_handle,
+        audio_engine: Mutex::new(Some(audio_engine)),
         writer: Mutex::new(Some(writer)),
         collector: Mutex::new(Some(collector)),
         mock_runner: Mutex::new(None),
@@ -236,6 +248,11 @@ pub fn run() {
             save_hud_layout_cmd,
             save_pressure_window_cmd,
             save_driver_avatar_cmd,
+            get_audio_status_cmd,
+            set_audio_mode_cmd,
+            set_engineer_voice_cmd,
+            test_brake_beep_cmd,
+            test_engineer_voice_cmd,
             reset_hud_layout_cmd,
             set_delta_reference_mode_cmd,
             load_reference_lap_json_cmd,

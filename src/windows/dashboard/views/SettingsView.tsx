@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { DeltaReferenceMode, HudStateDto, PressureUnit } from "../../../shared/types/hud";
+import type {
+  AudioMode,
+  AudioStatusDto,
+  DeltaReferenceMode,
+  HudStateDto,
+  PressureUnit,
+} from "../../../shared/types/hud";
 
 interface SettingsViewProps {
   hudState: HudStateDto | null;
@@ -25,7 +31,45 @@ export function SettingsView({ hudState, dbPath, onHudStateChange }: SettingsVie
   const [maxText, setMaxText] = useState("28.3");
   const [notice, setNotice] = useState<string | null>(null);
   const [avatarNotice, setAvatarNotice] = useState<string | null>(null);
+  const [audioStatus, setAudioStatus] = useState<AudioStatusDto | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const pollAudio = () => {
+      void invoke<AudioStatusDto>("get_audio_status_cmd")
+        .then((res) => {
+          if (active) setAudioStatus(res);
+        })
+        .catch(() => {});
+    };
+    pollAudio();
+    const timer = window.setInterval(pollAudio, 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const handleAudioMode = async (mode: AudioMode) => {
+    try {
+      const res = await invoke<AudioStatusDto>("set_audio_mode_cmd", { mode });
+      setAudioStatus(res);
+    } catch {
+      // Ignore transient error
+    }
+  };
+
+  const handleVoiceChange = async (voiceId: string) => {
+    try {
+      const res = await invoke<AudioStatusDto>("set_engineer_voice_cmd", {
+        voiceId: voiceId || null,
+      });
+      setAudioStatus(res);
+    } catch {
+      // Ignore transient error
+    }
+  };
 
   useEffect(() => {
     if (!hudState) return;
@@ -225,6 +269,128 @@ export function SettingsView({ hudState, dbPath, onHudStateChange }: SettingsVie
           </div>
         </div>
         {avatarNotice && <p className="text-emerald-300">{avatarNotice}</p>}
+      </div>
+
+      {/* Local Spanish Race Engineer & Audio Controls */}
+      <div className="rounded border border-slate-800 bg-slate-900/70 p-4 text-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-medium text-slate-200">
+              Ingeniero de Pista Local / Voces (Español Latino)
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              Motor activo:{" "}
+              <span className="font-medium text-sky-300">
+                {audioStatus?.backendLabel ?? "Detectando..."}
+              </span>{" "}
+              · Bips preventivos de frenada, banderas amarillas (adelante/atrás), combustible pre-carrera, sectores, rivales, neumáticos, presiones y posición.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "silent", label: "Silencio" },
+              { id: "beeps_critical", label: "Solo bips y críticos" },
+              { id: "full", label: "Ingeniero Completo" },
+            ] as Array<{ id: AudioMode; label: string }>
+          ).map((item) => {
+            const active = (audioStatus?.mode ?? hudState?.config.audio_mode ?? "full") === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => void handleAudioMode(item.id)}
+                className={`rounded border px-3 py-1 font-medium ${
+                  active
+                    ? "border-emerald-500/60 bg-emerald-600/25 text-emerald-200"
+                    : "border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+
+          <div className="flex-1" />
+
+          <button
+            type="button"
+            onClick={() => void invoke("test_brake_beep_cmd")}
+            className="rounded border border-amber-500/40 bg-amber-950/50 px-2.5 py-1 text-amber-200 hover:bg-amber-900/50"
+          >
+            Probar Bip (800 Hz)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void invoke("test_engineer_voice_cmd", {
+                text: "Prueba de radio confirmada. Ingeniero de pista en español listo.",
+              })
+            }
+            className="rounded border border-sky-500/40 bg-sky-950/50 px-2.5 py-1 text-sky-200 hover:bg-sky-900/50"
+          >
+            Probar Voz
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 rounded border border-slate-800 bg-slate-950/60 px-3 py-2">
+          <span className="text-[11px] font-medium text-slate-300">
+            Voz masculina offline:
+          </span>
+          <select
+            value={audioStatus?.selectedVoice ?? hudState?.config.selected_voice ?? ""}
+            onChange={(e) => void handleVoiceChange(e.target.value)}
+            className="min-w-[260px] flex-1 rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-100"
+          >
+            {audioStatus?.availableVoices && audioStatus.availableVoices.length > 0 ? (
+              audioStatus.availableVoices.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))
+            ) : (
+              <option value="">Windows SAPI Offline (Automático)</option>
+            )}
+          </select>
+        </div>
+
+        <div className="rounded border border-slate-800 bg-slate-950/60 p-2.5">
+          <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            Últimos avisos de radio ({audioStatus?.recentMessages.length ?? 0})
+          </div>
+          {audioStatus && audioStatus.recentMessages.length > 0 ? (
+            <ul className="max-h-40 space-y-1 overflow-y-auto text-[11px]">
+              {audioStatus.recentMessages.map((entry, idx) => (
+                <li
+                  key={`${entry.timestamp}-${idx}`}
+                  className="flex items-start gap-2 border-b border-slate-800/60 pb-1 last:border-b-0"
+                >
+                  <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                    {entry.timestamp}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded px-1 py-0 text-[9px] font-bold ${
+                      entry.priority === "CRITICAL"
+                        ? "bg-rose-500/20 text-rose-300"
+                        : entry.priority === "WARNING"
+                          ? "bg-amber-500/20 text-amber-300"
+                          : "bg-sky-500/20 text-sky-300"
+                    }`}
+                  >
+                    {entry.category}
+                  </span>
+                  <span className="text-slate-200">{entry.message}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[11px] text-slate-500">
+              Sin mensajes todavía. Inicia una sesión o pulsa &quot;Probar Voz&quot;.
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Hot Pressure Window for Per-Wheel Grip Root-Cause Diagnostics */}

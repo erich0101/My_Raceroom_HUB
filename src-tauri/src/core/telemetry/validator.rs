@@ -73,11 +73,14 @@ pub struct ValidatedFrame {
     pub lap_time_previous_sec: f32,
     pub sector_times_current: [f32; 3],
     pub sector_times_previous: [f32; 3],
+    pub sector_times_best_self: [f32; 3],
+    pub track_sector: i32,
     pub current_lap_valid: bool,
     pub cut_track_warnings: i32,
     pub incident_points: i32,
     pub black_flag: bool,
     pub flag_yellow: bool,
+    pub closest_yellow_distance_m: Option<f32>,
     pub flag_blue: bool,
     pub flag_white: bool,
     pub flag_checkered: bool,
@@ -307,6 +310,7 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
 
     let mut sector_times_current = [0.0f32; 3];
     let mut sector_times_previous = [0.0f32; 3];
+    let mut sector_times_best_self = [0.0f32; 3];
     for s in 0..3 {
         sector_times_current[s] = ensure_finite(
             raw.sector_time_current_self[s],
@@ -316,6 +320,8 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
             raw.sector_time_previous_self[s],
             "sector_time_previous_self",
         )?;
+        let bs = raw.sector_time_best_self[s];
+        sector_times_best_self[s] = if bs.is_finite() && bs > 0.5 { bs } else { 0.0 };
     }
 
     if !is_waiting_or_menu {
@@ -339,6 +345,10 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         && lap_valid_state != 2;
     let black_flag = { raw.flags.black } == 1;
     let flag_yellow = { raw.flags.yellow } == 1;
+    let closest_y_raw = { raw.flags.closest_yellow_distance_into_track };
+    let closest_yellow_distance_m =
+        (closest_y_raw.is_finite() && closest_y_raw >= 0.0).then_some(closest_y_raw);
+    let track_sector = { raw.track_sector }.clamp(0, 3);
     let flag_blue = { raw.flags.blue } == 1;
     let flag_white = { raw.flags.white } == 1;
     let flag_checkered = { raw.flags.checkered } == 1;
@@ -391,11 +401,14 @@ pub fn validate_raw_frame(raw: &R3eShared) -> Result<ValidatedFrame, ValidationE
         },
         sector_times_current,
         sector_times_previous,
+        sector_times_best_self,
+        track_sector,
         current_lap_valid,
         cut_track_warnings,
         incident_points,
         black_flag,
         flag_yellow,
+        closest_yellow_distance_m,
         flag_blue,
         flag_white,
         flag_checkered,

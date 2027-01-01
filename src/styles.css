@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --rr-bg: #0e0f11;
+  --rr-surface: #15171b;
+  --rr-surface-2: #1c1f25;
+  --rr-border: #2a2e36;
+  --rr-border-strong: #3a3f4a;
+  --rr-red: #e1251b;
+  --rr-red-hover: #f03025;
+  --rr-text: #f3f4f6;
+  --rr-muted: #9298a5;
+}
+
 html,
 body,
 #root {
@@ -13,17 +25,20 @@ body,
 }
 
 body {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
   font-variant-numeric: tabular-nums;
+  color: var(--rr-text);
 }
 
-/* Unified Track Impulse-inspired dark glass panel styling */
+/* ===========================
+   HUD Overlay (Track Impulse)
+   =========================== */
 .cmrt-panel {
-  background-color: rgba(11, 15, 22, 0.90);
+  background-color: rgba(11, 13, 16, 0.90);
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 6px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
   font-variant-numeric: tabular-nums;
   backdrop-filter: blur(6px);
 }
@@ -34,5 +49,188 @@ body {
   font-style: italic;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: rgb(148 163 184);
+  color: #9ca3af;
+}
+
+/* ===================================================
+   Desktop Dashboard — RaceRoom 2026 Unified UI Shell
+   =================================================== */
+.rr-shell {
+  min-height: 100vh;
+  background-color: var(--rr-bg);
+  background-image:
+    radial-gradient(ellipse 100% 45% at 50% -10%, rgba(225, 37, 27, 0.10), transparent 60%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.015) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(255, 255, 255, 0.015) 25%, transparent 25%);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+  color: var(--rr-text);
+}
+
+.rr-topbar {
+  background-color: rgba(14, 15, 17, 0.94);
+  border-bottom: 1px solid var(--rr-border);
+  backdrop-filter: blur(8px);
+}
+
+.rr-card {
+  background-color: var(--rr-surface);
+  border: 1px solid var(--rr-border);
+  border-radius: 3px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.rr-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--rr-border);
+  padding: 0.65rem 1rem;
+  background-color: rgba(255, 255, 255, 0.015);
+}
+
+.rr-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #f3f4f6;
+}
+
+.rr-subcard {
+  background-color: var(--rr-surface-2);
+  border: 1px solid var(--rr-border);
+  border-radius: 2px;
+}
+
+.rr-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--rr-muted);
+}
+
+.rr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 2px;
+  border: 1px solid var(--rr-border-strong);
+  background-color: #1f2229;
+  padding: 0.35rem 0.75rem;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #e5e7eb;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.rr-btn:hover:not(:disabled) {
+  background-color: #292d36;
+  border-color: #525866;
+  color: #ffffff;
+}
+
+.rr-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rr-btn-primary {
+  background-color: var(--rr-red);
+  border-color: var(--rr-red);
+  color: #ffffff;
+}
+
+.rr-btn-primary:hover:not(:disabled) {
+  background-color: var(--rr-red-hover);
+  border-color: var(--rr-red-hover);
+}
+
+.rr-btn-active {
+  background-color: rgba(225, 37, 27, 0.16);
+  border-color: var(--rr-red);
+  color: #ffffff;
+}
+
+.rr-input {
+  border-radius: 2px;
+  border: 1px solid var(--rr-border-strong);
+  background-color: #0e1013;
+  color: #f3f4f6;
+  outline: none;
+  transition: border-color 120ms ease;
+}
+
+.rr-input:focus {
+  border-color: var(--rr-red);
+}
+
+.rr-tab {
+  position: relative;
+  padding: 0.72rem 0.95rem;
+  font-size: 11px;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #9ca3af;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.rr-tab:hover {
+  color: #f3f4f6;
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.rr-tab-active {
+  color: #ffffff;
+}
+
+.rr-tab-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--rr-red);
+}
+
+/* Automatic visual harmonization for remaining views (Setups, Analysis, Exporter)
+   so the entire desktop app matches the RaceRoom 2026 dark carbon palette */
+.rr-shell .bg-slate-900\/70,
+.rr-shell .bg-slate-900\/80,
+.rr-shell .bg-slate-900 {
+  background-color: #15171b;
+}
+
+.rr-shell .bg-slate-950\/60,
+.rr-shell .bg-slate-950\/70,
+.rr-shell .bg-slate-950 {
+  background-color: #0e1013;
+}
+
+.rr-shell .border-slate-800,
+.rr-shell .border-slate-800\/80,
+.rr-shell .border-slate-800\/70,
+.rr-shell .border-slate-800\/60 {
+  border-color: #2a2e36;
+}
+
+.rr-shell .border-slate-700 {
+  border-color: #3a3f4a;
+}
+
+.rr-shell .bg-slate-800 {
+  background-color: #1f2229;
+}
+
+.rr-shell .text-slate-400 {
+  color: #9298a5;
 }

@@ -7,6 +7,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::commands::hud_cmd::HudStateMutex;
+use crate::core::audio::audio_engine::{AudioEngine, AudioEngineHandle};
 use crate::core::db::batch_writer::{BatchWriter, BatchWriterHandle};
 use crate::core::db::connection::open_database;
 use crate::core::db::repository::{
@@ -28,6 +29,8 @@ pub struct AppState {
     pub active_setup_id: std::sync::Arc<std::sync::atomic::AtomicI64>,
     pub hud: HudStateMutex,
     pub hotkeys: Mutex<Option<GlobalHotkeyListener>>,
+    pub audio_handle: AudioEngineHandle,
+    pub audio_engine: Mutex<Option<AudioEngine>>,
     pub writer: Mutex<Option<BatchWriter>>,
     pub collector: Mutex<Option<TelemetryCollector>>,
     pub mock_runner: Mutex<Option<MockSharedMemoryRunner>>,
@@ -43,6 +46,11 @@ impl AppState {
         if let Ok(mut mock) = self.mock_runner.lock() {
             if let Some(mut runner) = mock.take() {
                 runner.stop();
+            }
+        }
+        if let Ok(mut ae) = self.audio_engine.lock() {
+            if let Some(mut engine) = ae.take() {
+                engine.stop();
             }
         }
         if let Ok(mut collector) = self.collector.lock() {

@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_PRESSURE_MIN_KPA: f32 = 176.0; // ~25.5 PSI / 1.76 bar
 pub const DEFAULT_PRESSURE_MAX_KPA: f32 = 195.0; // ~28.3 PSI / 1.95 bar
 
+fn default_audio_mode() -> String {
+    "full".to_string()
+}
+
 fn default_pressure_unit() -> String {
     "psi".to_string()
 }
@@ -74,6 +78,10 @@ pub struct HudConfigFile {
     pub pressure_max_kpa: f32,
     #[serde(default)]
     pub driver_avatar: Option<String>,
+    #[serde(default = "default_audio_mode")]
+    pub audio_mode: String,
+    #[serde(default)]
+    pub selected_voice: Option<String>,
     #[serde(default)]
     pub profiles: BTreeMap<String, WidgetsMap>,
 }
@@ -226,6 +234,8 @@ pub fn load_or_create_for_resolution(
         pressure_min_kpa: DEFAULT_PRESSURE_MIN_KPA,
         pressure_max_kpa: DEFAULT_PRESSURE_MAX_KPA,
         driver_avatar: None,
+        audio_mode: default_audio_mode(),
+        selected_voice: None,
         profiles,
     };
     save_hud_config(path, &cfg)?;

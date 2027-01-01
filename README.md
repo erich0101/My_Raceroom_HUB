@@ -122,7 +122,7 @@ Los artefactos generados quedarán en `src-tauri/target/release/bundle/`.
 ### Pruebas y verificación
 
 ```powershell
-# Pruebas unitarias e integración en Rust (44 tests)
+# Pruebas unitarias e integración en Rust (52 tests)
 cargo test --manifest-path src-tauri/Cargo.toml
 
 # Verificación de compilación del binario
@@ -149,5 +149,5 @@ npm.cmd run build
 - [x] **Fase 1**: Colector `$R3E` Win32, validación, normalización 5 m, Mock 60 Hz y SQLite WAL.
 - [x] **Fase 2**: Overlay transparente Win32 click-through, atajos globales y widgets estilo Track Impulse.
 - [x] **Fase 3**: Gestor de setups/diff, comparador de trazas y exportador IA (`JSON` + `CSV` + prompt).
-- [x] **Extras**: Alerta dinámica de frenada + diagnóstico de grip por rueda, pre-cálculo de combustible (vueltas + minutos) + calculadora pre-carrera, diagnóstico de daños/control aero, banderas y piloto/auto en cluster.
-- [ ] **Fase 4 (Próxima)**: Ingeniero de pista local con audio de baja latencia (`rodio`) y alertas de voz offline en español latino (Piper TTS).
+- [x] **Extras**: Alerta dinámica de frenada + diagnóstico de grip por rueda, pre-cálculo de combustible (vueltas + minutos) + calculadora pre-carrera + alertas de exceso/falta en práctica, diagnóstico de daños/control aero, banderas, piloto/auto con medallón de avatar local, ancho fijo en cluster y rediseño UI de escritorio estilo **RaceRoom 2026**.
+- [x] **Fase 4**: Ingeniero de pista local en español con cola de prioridades (`CRITICAL` / `WARNING` / `INFO`), bips preventivos de frenada (`800 Hz`, `60 ms` vía WinMM), caché local WAV instantáneo (`%APPDATA%\R3ETelemetry\tts_cache\`), **Piper TTS Offline** (`Ald es_MX`, `DaveFX`, `CarlFM`) con selector en vivo desde *Ajustes*, reglas anti-molestia (cooldown `10 s`, silencio en frenada, histéresis térmica `6°C`), banderas amarillas adelante/atrás, combustible pre-carrera, sectores, rivales por sector, consejos de presión en práctica, daños y consecuencias aerodinámicas.

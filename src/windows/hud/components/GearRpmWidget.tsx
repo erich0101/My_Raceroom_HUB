@@ -246,7 +246,7 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
       : "0 8px 24px rgba(0,0,0,0.75)";
 
   return (
-    <div className="relative flex flex-col select-none">
+    <div className="relative flex w-[830px] shrink-0 flex-col select-none">
       {/* Visual Flag Alert Banner (floats above cluster when any flag is active) */}
       {activeFlag && (
         <div
@@ -277,9 +277,9 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
       )}
 
       <div className="relative flex items-center">
-        {/* Right Pill Container */}
+        {/* Right Pill Container (fixed width so live timers never cause layout jitter) */}
         <div
-          className="ml-[86px] mr-[46px] flex flex-col rounded-r-[48px] border border-white/10 pl-[76px] pr-[68px] pt-1.5 pb-0 text-white shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
+          className="ml-[86px] mr-[46px] flex min-w-0 flex-1 flex-col overflow-hidden rounded-r-[48px] border border-white/10 pl-[76px] pr-[68px] pt-1.5 pb-0 text-white shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
           style={{
             backgroundColor: "rgba(11, 16, 23, 0.90)",
             backdropFilter: "blur(6px)",
@@ -287,20 +287,20 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
           }}
         >
           {/* Top Mini Battle Strip */}
-          <div className="mb-1.5 flex items-center gap-2 border-b border-white/10 pb-1">
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex -skew-x-[14deg] rounded-[2px] bg-[#22c55e] px-1.5 py-0.5 text-[9px] font-extrabold italic leading-none text-slate-950 tabular-nums">
+          <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-white/10 pb-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span className="inline-flex w-[28px] shrink-0 -skew-x-[14deg] items-center justify-center rounded-[2px] bg-[#22c55e] py-0.5 text-[9px] font-extrabold italic leading-none text-slate-950 tabular-nums">
                 <span className="skew-x-[14deg]">{ahead ? `P${ahead.place}` : "—"}</span>
               </span>
-              <span className="max-w-[74px] truncate text-[9.5px] font-extrabold italic uppercase text-slate-100">
+              <span className="min-w-0 flex-1 truncate text-[9.5px] font-extrabold italic uppercase text-slate-100">
                 {ahead ? ahead.driverName : "CLEAR"}
               </span>
-              <span className="text-[10px] font-bold tabular-nums text-[#22c55e]">
+              <span className="w-[34px] shrink-0 text-right text-[10px] font-bold tabular-nums text-[#22c55e]">
                 {aheadGap !== null ? aheadGap.toFixed(2) : "--"}
               </span>
             </div>
 
-            <div className="flex w-[116px] items-center gap-1">
+            <div className="flex w-[112px] shrink-0 items-center gap-1">
               <div className="h-[4px] flex-1 overflow-hidden rounded-[1px] bg-white/10">
                 <div className="h-full bg-[#22c55e]" style={{ width: `${aheadFill}%` }} />
               </div>
@@ -310,23 +310,23 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold tabular-nums text-[#f87171]">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+              <span className="w-[34px] shrink-0 text-left text-[10px] font-bold tabular-nums text-[#f87171]">
                 {behindGap !== null ? behindGap.toFixed(2) : "--"}
               </span>
-              <span className="max-w-[74px] truncate text-[9.5px] font-extrabold italic uppercase text-slate-100">
+              <span className="min-w-0 flex-1 truncate text-right text-[9.5px] font-extrabold italic uppercase text-slate-100">
                 {behind ? behind.driverName : "CLEAR"}
               </span>
-              <span className="inline-flex -skew-x-[14deg] rounded-[2px] bg-[#ef4444] px-1.5 py-0.5 text-[9px] font-extrabold italic leading-none text-white tabular-nums">
+              <span className="inline-flex w-[28px] shrink-0 -skew-x-[14deg] items-center justify-center rounded-[2px] bg-[#ef4444] py-0.5 text-[9px] font-extrabold italic leading-none text-white tabular-nums">
                 <span className="skew-x-[14deg]">{behind ? `P${behind.place}` : "—"}</span>
               </span>
             </div>
           </div>
 
-          {/* Main Telemetry Grid */}
-          <div className="flex items-center gap-4 pb-1.5">
+          {/* Main Telemetry Grid (all column widths locked) */}
+          <div className="flex items-center justify-between gap-3 pb-1.5">
             {/* Column 1: Incidents / Delta / ABS / TC */}
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-left">
+            <div className="grid w-[104px] shrink-0 grid-cols-2 gap-x-2.5 gap-y-1 text-left">
               <div>
                 <div className="text-[7px] font-bold uppercase tracking-wider text-slate-400">
                   Incidents
@@ -384,7 +384,7 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
             </div>
 
             {/* Column 2: Corner / Grip micro indicator */}
-            <div className="flex w-[64px] flex-col items-center justify-center rounded border border-white/10 bg-white/[0.03] px-1.5 py-1 text-center">
+            <div className="flex w-[64px] shrink-0 flex-col items-center justify-center rounded border border-white/10 bg-white/[0.03] px-1.5 py-1 text-center">
               <div className="text-[7px] font-bold uppercase tracking-wider text-slate-400">
                 {brakingAlert?.cornerLabel ?? "TRACK"}
               </div>
@@ -403,63 +403,61 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
               </div>
             </div>
 
-            {/* Column 3: Timings */}
-            <div className="border-l border-white/10 pl-3 leading-tight">
+            {/* Column 3: Timings (fixed width + monospace digits to stop horizontal jitter) */}
+            <div className="w-[162px] shrink-0 overflow-hidden border-l border-white/10 pl-3 leading-tight">
               <div className="text-[7px] font-bold italic uppercase tracking-wider text-slate-400">
                 This Lap
               </div>
-              <div className="text-[20px] font-extrabold leading-none tracking-tight tabular-nums text-white">
+              <div className="whitespace-nowrap font-mono text-[19px] font-extrabold leading-none tracking-tight tabular-nums text-white">
                 {formatLapTime(lapTimeCurrentSec)}
               </div>
-              <div className="mt-1 flex items-center gap-2 text-[9px] tabular-nums">
-                <span className="w-7 text-[7px] font-bold italic uppercase text-slate-400">
+              <div className="mt-1 flex items-center gap-1.5 text-[9px] tabular-nums">
+                <span className="w-6 shrink-0 text-[7px] font-bold italic uppercase text-slate-400">
                   Last
                 </span>
-                <span className="font-semibold text-slate-200">
+                <span className="w-[56px] shrink-0 whitespace-nowrap font-mono font-semibold text-slate-200">
                   {formatLapTime(lapTimePreviousSec)}
                 </span>
                 {lastVsBest !== null && (
                   <span
-                    className={
-                      lastVsBest <= 0
-                        ? "font-bold text-[#22c55e]"
-                        : "font-bold text-[#f87171]"
-                    }
+                    className={`w-[36px] shrink-0 whitespace-nowrap font-mono text-[8.5px] font-bold ${
+                      lastVsBest <= 0 ? "text-[#22c55e]" : "text-[#f87171]"
+                    }`}
                   >
                     {lastVsBest >= 0 ? "+" : ""}
                     {lastVsBest.toFixed(2)}
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-[9px] tabular-nums">
-                <span className="w-7 text-[7px] font-bold italic uppercase text-slate-400">
+              <div className="mt-0.5 flex items-center gap-1.5 text-[9px] tabular-nums">
+                <span className="w-6 shrink-0 text-[7px] font-bold italic uppercase text-slate-400">
                   Best
                 </span>
-                <span className="rounded bg-cyan-500/15 px-1 font-bold text-cyan-300">
+                <span className="whitespace-nowrap rounded bg-cyan-500/15 px-1 font-mono font-bold text-cyan-300">
                   {formatLapTime(lapTimeBestSec)}
                 </span>
               </div>
             </div>
 
             {/* Column 4: Race Time Left & Position Badge */}
-            <div className="flex items-center gap-3 border-l border-white/10 pl-3">
-              <div>
+            <div className="flex w-[166px] shrink-0 items-center justify-between gap-2 border-l border-white/10 pl-3">
+              <div className="min-w-0">
                 <div className="text-[7px] font-bold italic uppercase tracking-wider text-slate-400">
                   Race · Time Left
                 </div>
-                <div className="text-[26px] font-extrabold leading-none tracking-tight tabular-nums text-white">
+                <div className="whitespace-nowrap font-mono text-[25px] font-extrabold leading-none tracking-tight tabular-nums text-white">
                   {formatClock(sessionTimeRemainingSec)}
                 </div>
-                <div className="mt-1.5 flex items-center gap-2 text-[8px] font-bold uppercase text-slate-400 tabular-nums">
-                  <span>Lap {completedLaps + 1}</span>
-                  <div className="h-[4px] w-[46px] overflow-hidden rounded bg-white/15">
+                <div className="mt-1.5 flex items-center gap-1.5 text-[8px] font-bold uppercase text-slate-400 tabular-nums">
+                  <span className="shrink-0">Lap {completedLaps + 1}</span>
+                  <div className="h-[4px] w-[40px] shrink-0 overflow-hidden rounded bg-white/15">
                     <div className="h-full bg-[#22c55e]" style={{ width: `${lapPct}%` }} />
                   </div>
-                  <span>{lapPct}%</span>
+                  <span className="w-[24px] shrink-0 text-right">{lapPct}%</span>
                 </div>
               </div>
 
-              <div className="flex h-10 w-12 -skew-x-[14deg] items-center justify-center rounded-[4px] bg-[#ef4444] shadow-[0_0_12px_rgba(239,68,68,0.4)]">
+              <div className="flex h-10 w-12 shrink-0 -skew-x-[14deg] items-center justify-center rounded-[4px] bg-[#ef4444] shadow-[0_0_12px_rgba(239,68,68,0.4)]">
                 <span className="skew-x-[14deg] text-[18px] font-extrabold italic leading-none text-white tabular-nums">
                   P{effectivePos > 0 ? effectivePos : "—"}
                 </span>

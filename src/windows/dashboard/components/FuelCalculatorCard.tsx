@@ -178,13 +178,13 @@ export function FuelCalculatorCard({
   ]);
 
   return (
-    <section className="rounded border border-slate-800 bg-slate-900/70 p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section className="rr-card overflow-hidden">
+      <div className="rr-card-header">
         <div>
-          <h2 className="text-sm font-medium text-slate-200">
+          <h2 className="rr-section-title">
             Calculadora Pre-Carrera de Combustible
           </h2>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-[#9298a5]">
             Autonomía en vueltas y minutos antes de salir a pista (auto-rellenado desde SQLite o sesión activa).
           </p>
         </div>
@@ -193,7 +193,7 @@ export function FuelCalculatorCard({
             <select
               value={selectedComboKey}
               onChange={(e) => handleSelectCombo(e.target.value)}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+              className="rr-input px-2 py-1 text-xs"
             >
               <option value="">Histórico SQLite ({combos.length})</option>
               {combos.map((c) => {
@@ -210,12 +210,14 @@ export function FuelCalculatorCard({
             type="button"
             disabled={!liveSnapshot}
             onClick={handleSyncFromLive}
-            className="rounded border border-sky-500/40 bg-sky-950/50 px-2.5 py-1 text-sky-200 hover:bg-sky-900/60 disabled:opacity-40"
+            className="rr-btn"
           >
             Sincronizar sesión en vivo
           </button>
         </div>
       </div>
+
+      <div className="p-4">
 
       {/* Shared Editable Inputs */}
       <div className="mb-4 grid grid-cols-1 gap-3 text-xs md:grid-cols-3">
@@ -432,11 +434,12 @@ export function FuelCalculatorCard({
           </div>
 
           {plan.exceedsTank && (
-            <div className="mt-2 rounded border border-rose-500/40 bg-rose-950/50 px-2.5 py-1 text-[11px] text-rose-200">
+            <div className="mt-2 rounded-[2px] border border-rose-500/40 bg-rose-950/50 px-2.5 py-1 text-[11px] text-rose-200">
               Supera la capacidad del tanque ({tankCapacityL.toFixed(0)} L): necesitarás parada en boxes.
             </div>
           )}
         </div>
+      </div>
       </div>
     </section>
   );

@@ -32,6 +32,30 @@ export interface WidgetsMap {
   damage_diag: WidgetLayout;
 }
 
+export type AudioMode = "silent" | "beeps_critical" | "full";
+
+export interface EngineerLogEntry {
+  timestamp: string;
+  priority: "INFO" | "WARNING" | "CRITICAL";
+  category: string;
+  message: string;
+}
+
+export interface InstalledVoiceInfo {
+  id: string;
+  label: string;
+  locale: string;
+  fileName: string;
+}
+
+export interface AudioStatusDto {
+  mode: AudioMode;
+  backendLabel: string;
+  selectedVoice: string | null;
+  availableVoices: InstalledVoiceInfo[];
+  recentMessages: EngineerLogEntry[];
+}
+
 export interface HudConfigFile {
   resolution: string;
   widgets: WidgetsMap;
@@ -39,6 +63,8 @@ export interface HudConfigFile {
   pressure_min_kpa: number;
   pressure_max_kpa: number;
   driver_avatar?: string | null;
+  audio_mode?: AudioMode;
+  selected_voice?: string | null;
   profiles: Record<string, WidgetsMap>;
 }
 

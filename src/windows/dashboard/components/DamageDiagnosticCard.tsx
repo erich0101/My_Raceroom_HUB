@@ -57,25 +57,26 @@ export function DamageDiagnosticCard({ diag }: DamageDiagnosticCardProps) {
   const overall = severityBadge(diag.overallSeverity);
 
   return (
-    <section className="rounded border border-slate-800 bg-slate-900/70 p-4 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="rr-card overflow-hidden">
+      <div className="rr-card-header">
         <div>
-          <h2 className="text-sm font-medium text-slate-200">
+          <h2 className="rr-section-title">
             Daños &amp; Control de Aerodinámica
           </h2>
-          <p className="text-[11px] text-slate-400">{diag.primarySummary}</p>
+          <p className="text-[11px] text-[#9298a5]">{diag.primarySummary}</p>
         </div>
         <div className="flex items-center gap-2 text-xs">
           {diag.repairRecommended && (
-            <span className="rounded border border-rose-500/50 bg-rose-950/60 px-2 py-0.5 font-semibold text-rose-200">
-              Recomendado reparar en boxes
+            <span className="inline-flex -skew-x-[12deg] border border-[#e1251b] bg-[#e1251b]/20 px-2 py-0.5 text-[10px] font-extrabold uppercase text-rose-200">
+              <span className="skew-x-[12deg]">Recomendado boxes</span>
             </span>
           )}
-          <span className={`rounded border px-2 py-0.5 font-semibold ${overall.className}`}>
-            {overall.label}
+          <span className={`inline-flex -skew-x-[12deg] border px-2 py-0.5 text-[10px] font-extrabold ${overall.className}`}>
+            <span className="skew-x-[12deg]">{overall.label}</span>
           </span>
         </div>
       </div>
+      <div className="space-y-4 p-4">
 
       {/* 4 Subsystem Health Cards */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 text-xs">
@@ -224,6 +225,7 @@ export function DamageDiagnosticCard({ diag }: DamageDiagnosticCardProps) {
             )}
           </div>
         </div>
+      </div>
       </div>
     </section>
   );

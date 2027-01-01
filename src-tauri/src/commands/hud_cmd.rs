@@ -8,6 +8,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::telemetry_cmd::AppState;
+use crate::core::audio::audio_engine::AudioStatusDto;
+use crate::core::audio::priority_queue::{AudioMode, AudioPriority};
 use crate::core::db::connection::open_database;
 use crate::core::db::repository::get_fastest_valid_lap_curve;
 use crate::core::hud::config::{
@@ -339,6 +341,71 @@ pub fn export_reference_lap_json_cmd(state: State<'_, AppState>) -> Result<Strin
         .active_curve()
         .ok_or_else(|| "No hay una vuelta de referencia activa para exportar todavía".to_string())?;
     serde_json::to_string_pretty(&curve).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_audio_status_cmd(state: State<'_, AppState>) -> Result<AudioStatusDto, String> {
+    Ok(state.audio_handle.status())
+}
+
+#[tauri::command]
+pub fn set_audio_mode_cmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mode: String,
+) -> Result<AudioStatusDto, String> {
+    let parsed = AudioMode::from_config_str(&mode);
+    state.audio_handle.set_mode(parsed);
+    let (delta_mode, delta_label) = state.delta_store.active_label();
+    let dto = {
+        let mut guard = state.hud.lock().map_err(|e| e.to_string())?;
+        guard.config.audio_mode = parsed.as_config_str().to_string();
+        save_hud_config(&guard.config_path, &guard.config)?;
+        guard.to_dto(delta_mode, delta_label)
+    };
+    let _ = app.emit(HUD_STATE_EVENT, &dto);
+    Ok(state.audio_handle.status())
+}
+
+#[tauri::command]
+pub fn set_engineer_voice_cmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    voice_id: Option<String>,
+) -> Result<AudioStatusDto, String> {
+    let cleaned = voice_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    state.audio_handle.set_voice(cleaned.as_deref());
+    let (delta_mode, delta_label) = state.delta_store.active_label();
+    let dto = {
+        let mut guard = state.hud.lock().map_err(|e| e.to_string())?;
+        guard.config.selected_voice = cleaned;
+        save_hud_config(&guard.config_path, &guard.config)?;
+        guard.to_dto(delta_mode, delta_label)
+    };
+    let _ = app.emit(HUD_STATE_EVENT, &dto);
+    Ok(state.audio_handle.status())
+}
+
+#[tauri::command]
+pub fn test_brake_beep_cmd(state: State<'_, AppState>) -> Result<(), String> {
+    state.audio_handle.submit_beep(800, 60, AudioPriority::Critical);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn test_engineer_voice_cmd(
+    state: State<'_, AppState>,
+    text: Option<String>,
+) -> Result<(), String> {
+    let phrase = text
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "Prueba de radio confirmada. Ingeniero de pista listo.".to_string());
+    state
+        .audio_handle
+        .submit_speech(AudioPriority::Critical, "TEST", phrase);
+    Ok(())
 }
 
 // Re-export Mutex to keep imports explicit where constructed.
