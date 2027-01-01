@@ -11,6 +11,7 @@
 //! - Lap completion summary (current position + laps/minutes remaining)
 //! - Critical damage & low-fuel reserve alerts
 
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use crate::core::telemetry::braking::{BrakeAlertLevel, BrakingAlertSnapshot};
@@ -51,8 +52,8 @@ pub struct RaceEngineerTracker {
     last_damage_announced_lap: Option<i32>,
     prev_blue_flag: bool,
     last_blue_flag_alert: Option<Instant>,
-    last_reputation_ahead_car: Option<i32>,
-    last_reputation_behind_car: Option<i32>,
+    announced_reputation_cars: HashSet<i32>,
+    last_reputation_alert: Option<Instant>,
 }
 
 impl RaceEngineerTracker {
@@ -148,27 +149,33 @@ impl RaceEngineerTracker {
         }
         self.prev_blue_flag = blue_flag_active;
 
-        // 2c. Rival reputation alerts (ahead & behind within 2.5 s)
-        let (ahead_entry, behind_entry) = extract_adjacent_entries(relative);
-        if let Some(ahead) = ahead_entry.filter(|e| e.time_delta_sec.abs() <= 2.5) {
-            if self.last_reputation_ahead_car != Some(ahead.car_number) {
-                if let Some((prio, msg)) = classify_rival_reputation(ahead.reputation, true) {
-                    audio.submit_speech(prio, "REPUTATION", msg);
+        // 2c. Non-invasive rival reputation alerts:
+        // Only warns for BAD reputation (< 65) when truly close (<= 1.2 s),
+        // at most ONCE per rival per session, with a 45 s global cooldown.
+        let rep_cooldown_ok = self
+            .last_reputation_alert
+            .map(|t| now.duration_since(t) >= Duration::from_secs(45))
+            .unwrap_or(true);
+        if rep_cooldown_ok {
+            let (ahead_entry, behind_entry) = extract_adjacent_entries(relative);
+            for (entry, is_ahead) in [(ahead_entry, true), (behind_entry, false)] {
+                let Some(rival) = entry.filter(|e| e.time_delta_sec.abs() <= 1.2) else {
+                    continue;
+                };
+                if self.announced_reputation_cars.contains(&rival.car_number) {
+                    continue;
                 }
-                self.last_reputation_ahead_car = Some(ahead.car_number);
-            }
-        } else {
-            self.last_reputation_ahead_car = None;
-        }
-        if let Some(behind) = behind_entry.filter(|e| e.time_delta_sec.abs() <= 2.5) {
-            if self.last_reputation_behind_car != Some(behind.car_number) {
-                if let Some((prio, msg)) = classify_rival_reputation(behind.reputation, false) {
-                    audio.submit_speech(prio, "REPUTATION", msg);
+                if let Some((prio, msg)) = classify_rival_reputation(rival.reputation, is_ahead) {
+                    if prio == AudioPriority::Warning {
+                        audio.submit_speech(prio, "REPUTATION", msg);
+                        self.announced_reputation_cars.insert(rival.car_number);
+                        self.last_reputation_alert = Some(now);
+                        break;
+                    }
                 }
-                self.last_reputation_behind_car = Some(behind.car_number);
+                // Mark neutral/good rivals too so we never re-evaluate them every frame.
+                self.announced_reputation_cars.insert(rival.car_number);
             }
-        } else {
-            self.last_reputation_behind_car = None;
         }
 
         // 3. Critical low-fuel reserve (< 1.5 laps)
@@ -294,11 +301,10 @@ impl RaceEngineerTracker {
             if elapsed > 1.0 && best > 1.0 {
                 let delta = elapsed - best;
                 if delta.abs() >= 0.05 {
-                    let tenths = (delta.abs() * 10.0).round() / 10.0;
                     let text = if delta < 0.0 {
-                        format!("{sector_name}, {tenths:.1} segundos más rápido.")
+                        "Sector más rápido."
                     } else {
-                        format!("{sector_name}, {tenths:.1} segundos más lento.")
+                        "Sector más lento."
                     };
                     audio.submit_speech(AudioPriority::Info, "SECTOR", text);
                 }
@@ -312,11 +318,7 @@ impl RaceEngineerTracker {
                     audio.submit_speech(
                         AudioPriority::Info,
                         "GAP_AHEAD",
-                        format!(
-                            "Te acercas al de adelante en el {}, {:.1} segundos recortados.",
-                            sector_name.to_lowercase(),
-                            diff.abs()
-                        ),
+                        "Te acercas al de adelante.",
                     );
                 } else if diff >= 0.35 {
                     audio.submit_speech(
@@ -335,11 +337,7 @@ impl RaceEngineerTracker {
                     audio.submit_speech(
                         AudioPriority::Info,
                         "GAP_BEHIND",
-                        format!(
-                            "Ojo, el de atrás te recorta {:.1} segundos en el {}.",
-                            diff.abs(),
-                            sector_name.to_lowercase()
-                        ),
+                        "Ojo, el de atrás se acerca.",
                     );
                 } else if diff >= 0.35 {
                     audio.submit_speech(
@@ -357,28 +355,10 @@ impl RaceEngineerTracker {
         }
         self.prev_sector = curr_sector;
 
-        // 8. Lap completion: Position + laps/minutes remaining + practice tire pressure advice
+        // 8. Lap completion (static phrase for George cache) + repeat active damage + practice pressure
         if frame.completed_laps > self.prev_completed_laps {
             let lap_num = frame.completed_laps;
-            let pos = if frame.position > 0 {
-                format!("P{}", frame.position)
-            } else {
-                "en pista".to_string()
-            };
-            let remaining_txt = if frame.number_of_laps > 0 {
-                let left = (frame.number_of_laps - frame.completed_laps).max(0);
-                format!("Faltan {left} vueltas.")
-            } else if frame.session_time_remaining_sec > 0.0 {
-                let mins = (frame.session_time_remaining_sec / 60.0).ceil() as i32;
-                format!("Quedan {mins} minutos.")
-            } else {
-                String::new()
-            };
-            audio.submit_speech(
-                AudioPriority::Info,
-                "LAP",
-                format!("Vuelta {lap_num} completada. Vas {pos}. {remaining_txt}"),
-            );
+            audio.submit_speech(AudioPriority::Info, "LAP", "Vuelta completada.");
 
             // Repeat active damage summary once per new lap (skip if already announced on this lap).
             if damage.total_max_damage_pct >= 2.0
@@ -447,10 +427,7 @@ pub fn classify_yellow_flag(
     if delta >= 0.0 && delta <= 600.0 {
         Some((
             AudioPriority::Critical,
-            format!(
-                "¡Bandera amarilla adelante! Precaución a {} metros.",
-                delta.round() as i32
-            ),
+            "¡Bandera amarilla adelante! Precaución.".to_string(),
         ))
     } else if delta > 600.0 {
         Some((

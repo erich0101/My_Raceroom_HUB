@@ -377,7 +377,8 @@ pub fn speak_offline(backend: &TtsBackend, text: &str) {
         return;
     }
 
-    // 1. Check local/bundled pre-generated WAV cache ONLY when the George cache voice is selected
+    // 1. Check local/bundled pre-generated WAV cache ONLY when the George cache voice is selected.
+    // Never fall back to a different voice (Piper/SAPI) when George is explicitly active.
     let should_use_cache = matches!(
         backend,
         TtsBackend::Piper { use_cache: true, .. } | TtsBackend::WindowsSapi { use_cache: true }
@@ -391,9 +392,9 @@ pub fn speak_offline(backend: &TtsBackend, text: &str) {
                 unsafe {
                     PlaySoundW(bytes.as_ptr() as *const u16, 0, SND_MEMORY | SND_NODEFAULT);
                 }
-                return;
             }
         }
+        return;
     }
 
     match backend {
