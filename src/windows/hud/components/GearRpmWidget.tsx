@@ -475,18 +475,20 @@ export function GearRpmWidget(props: GearRpmWidgetProps) {
             </div>
           </div>
 
-          {/* Bottom Status Sub-Strip: Car (+ Official Brand Logo) | Fuel | Grip | Damage */}
-          <div className="-ml-10 mr-2 flex items-center justify-between gap-4 rounded-b-[6px] border-t border-white/10 bg-black/55 px-4 py-1 text-[8.5px] font-semibold tabular-nums text-slate-300">
-            <div className="flex min-w-0 items-center gap-1.5 truncate">
+          {/* Bottom Status Sub-Strip: Car (+ Official Brand Logo, Replay card style) | Fuel | Grip | Damage */}
+          <div className="-ml-10 mr-2 flex items-center justify-between gap-4 rounded-b-[6px] border-t border-white/10 bg-[#0D1117]/95 px-4 py-1.5 text-[9px] font-semibold tabular-nums text-slate-300">
+            <div className="flex min-w-0 items-center gap-2.5 truncate">
               {brandLogoSrc && (
-                <img
-                  src={brandLogoSrc}
-                  alt={brandSlug ?? ""}
-                  onError={() => setBrandLogoFailed(true)}
-                  className="h-3.5 w-3.5 shrink-0 object-contain opacity-95"
-                />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 bg-white/8 p-1 shadow-inner">
+                  <img
+                    src={brandLogoSrc}
+                    alt={brandSlug ?? ""}
+                    onError={() => setBrandLogoFailed(true)}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
               )}
-              <span className="max-w-[190px] truncate font-bold text-[#38bdf8]">
+              <span className="max-w-[230px] truncate font-sans text-[11px] font-extrabold uppercase tracking-wide text-slate-100">
                 {carName || "—"}
               </span>
             </div>
