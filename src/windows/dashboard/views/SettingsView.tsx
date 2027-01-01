@@ -60,6 +60,18 @@ export function SettingsView({ hudState, dbPath, onHudStateChange }: SettingsVie
     }
   };
 
+  const handleToggleBeeps = async () => {
+    const current = audioStatus?.beepsEnabled ?? hudState?.config.beeps_enabled ?? true;
+    try {
+      const res = await invoke<AudioStatusDto>("set_audio_beeps_cmd", {
+        enabled: !current,
+      });
+      setAudioStatus(res);
+    } catch {
+      // Ignore transient error
+    }
+  };
+
   const handleVoiceChange = async (voiceId: string) => {
     try {
       const res = await invoke<AudioStatusDto>("set_engineer_voice_cmd", {
@@ -312,6 +324,18 @@ export function SettingsView({ hudState, dbPath, onHudStateChange }: SettingsVie
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => void handleToggleBeeps()}
+            className={`rounded border px-3 py-1 font-medium ${
+              (audioStatus?.beepsEnabled ?? hudState?.config.beeps_enabled ?? true)
+                ? "border-amber-500/60 bg-amber-600/25 text-amber-200"
+                : "border-slate-700 bg-slate-800 text-slate-400 hover:bg-slate-700"
+            }`}
+          >
+            Bips: {(audioStatus?.beepsEnabled ?? hudState?.config.beeps_enabled ?? true) ? "ON" : "OFF"}
+          </button>
 
           <div className="flex-1" />
 

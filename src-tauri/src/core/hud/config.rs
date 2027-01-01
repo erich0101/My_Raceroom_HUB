@@ -13,6 +13,10 @@ fn default_audio_mode() -> String {
     "full".to_string()
 }
 
+fn default_beeps_enabled() -> bool {
+    true
+}
+
 fn default_pressure_unit() -> String {
     "psi".to_string()
 }
@@ -91,6 +95,8 @@ pub struct HudConfigFile {
     pub driver_avatar: Option<String>,
     #[serde(default = "default_audio_mode")]
     pub audio_mode: String,
+    #[serde(default = "default_beeps_enabled")]
+    pub beeps_enabled: bool,
     #[serde(default)]
     pub selected_voice: Option<String>,
     #[serde(default)]
@@ -255,6 +261,7 @@ pub fn load_or_create_for_resolution(
         pressure_max_kpa: DEFAULT_PRESSURE_MAX_KPA,
         driver_avatar: None,
         audio_mode: default_audio_mode(),
+        beeps_enabled: default_beeps_enabled(),
         selected_voice: None,
         profiles,
     };

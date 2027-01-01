@@ -16,7 +16,8 @@ use crate::commands::export_cmd::{
 use crate::commands::hud_cmd::{
     apply_hud_window_click_through, emit_hud_state, export_reference_lap_json_cmd,
     get_audio_status_cmd, get_hud_state, load_reference_lap_json_cmd, reset_hud_layout_cmd,
-    save_driver_avatar_cmd, save_hud_layout_cmd, save_pressure_window_cmd, set_audio_mode_cmd,
+    save_driver_avatar_cmd, save_hud_layout_cmd, save_pressure_window_cmd, set_audio_beeps_cmd,
+    set_audio_mode_cmd,
     set_delta_reference_mode_cmd, set_engineer_voice_cmd, set_hud_edit_mode, set_hud_visibility,
     test_brake_beep_cmd,
     test_engineer_voice_cmd, toggle_edit_mode_internal, toggle_hud_edit_mode,
@@ -73,6 +74,7 @@ pub fn run() {
         initial_cfg.selected_voice.as_deref(),
     );
     let audio_handle = audio_engine.handle();
+    audio_handle.set_beeps_enabled(initial_cfg.beeps_enabled);
     let collector = TelemetryCollector::spawn_with_services(
         R3E_SHARED_MEMORY_NAME,
         writer_handle.clone(),
@@ -250,6 +252,7 @@ pub fn run() {
             save_driver_avatar_cmd,
             get_audio_status_cmd,
             set_audio_mode_cmd,
+            set_audio_beeps_cmd,
             set_engineer_voice_cmd,
             test_brake_beep_cmd,
             test_engineer_voice_cmd,

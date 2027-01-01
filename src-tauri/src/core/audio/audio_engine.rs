@@ -31,6 +31,7 @@ pub struct EngineerLogEntry {
 #[serde(rename_all = "camelCase")]
 pub struct AudioStatusDto {
     pub mode: AudioMode,
+    pub beeps_enabled: bool,
     pub backend_label: String,
     pub selected_voice: Option<String>,
     pub cached_phrases_count: usize,
@@ -40,6 +41,7 @@ pub struct AudioStatusDto {
 
 struct SharedAudioState {
     mode: AudioMode,
+    beeps_enabled: bool,
     backend: TtsBackend,
     brake_pct: f32,
     g_lon: f32,
@@ -51,6 +53,7 @@ impl Default for SharedAudioState {
     fn default() -> Self {
         Self {
             mode: AudioMode::Full,
+            beeps_enabled: true,
             backend: detect_tts_backend(None),
             brake_pct: 0.0,
             g_lon: 0.0,
@@ -82,6 +85,16 @@ impl AudioEngineHandle {
         }
     }
 
+    pub fn set_beeps_enabled(&self, enabled: bool) {
+        if let Ok(mut st) = self.shared.lock() {
+            st.beeps_enabled = enabled;
+        }
+    }
+
+    pub fn beeps_enabled(&self) -> bool {
+        self.shared.lock().map(|s| s.beeps_enabled).unwrap_or(true)
+    }
+
     pub fn mode(&self) -> AudioMode {
         self.shared.lock().map(|s| s.mode).unwrap_or(AudioMode::Full)
     }
@@ -95,7 +108,7 @@ impl AudioEngineHandle {
 
     pub fn submit_beep(&self, freq_hz: u32, duration_ms: u32, priority: AudioPriority) {
         if let Ok(mut st) = self.shared.lock() {
-            if st.mode == AudioMode::Silent {
+            if st.mode == AudioMode::Silent || !st.beeps_enabled {
                 return;
             }
             st.queue.push(AudioItem::Beep {
@@ -151,12 +164,13 @@ impl AudioEngineHandle {
                 },
             );
         }
-        let (mode, backend_label, selected_voice, recent_messages) = self
+        let (mode, beeps_enabled, backend_label, selected_voice, recent_messages) = self
             .shared
             .lock()
             .map(|s| {
                 (
                     s.mode,
+                    s.beeps_enabled,
                     s.backend.label().to_string(),
                     s.backend.voice_id().map(ToString::to_string),
                     s.log.iter().cloned().collect(),
@@ -164,12 +178,14 @@ impl AudioEngineHandle {
             })
             .unwrap_or((
                 AudioMode::Full,
+                true,
                 "Windows SAPI Offline (Español)".to_string(),
                 None,
                 Vec::new(),
             ));
         AudioStatusDto {
             mode,
+            beeps_enabled,
             backend_label,
             selected_voice,
             cached_phrases_count,
@@ -207,6 +223,9 @@ impl AudioEngine {
                         let brake_pct = st.brake_pct;
                         let g_lon = st.g_lon;
                         let item = st.queue.pop_next(Instant::now(), mode, brake_pct, g_lon)?;
+                        if matches!(item, AudioItem::Beep { .. }) && !st.beeps_enabled {
+                            return None;
+                        }
                         Some((item, st.backend.clone()))
                     });
 

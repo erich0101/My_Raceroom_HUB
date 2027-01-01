@@ -52,6 +52,7 @@ export interface InstalledVoiceInfo {
 
 export interface AudioStatusDto {
   mode: AudioMode;
+  beepsEnabled: boolean;
   backendLabel: string;
   selectedVoice: string | null;
   cachedPhrasesCount: number;
@@ -67,6 +68,7 @@ export interface HudConfigFile {
   pressure_max_kpa: number;
   driver_avatar?: string | null;
   audio_mode?: AudioMode;
+  beeps_enabled?: boolean;
   selected_voice?: string | null;
   profiles: Record<string, WidgetsMap>;
 }

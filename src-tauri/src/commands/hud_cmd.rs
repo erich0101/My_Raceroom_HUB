@@ -368,6 +368,24 @@ pub fn set_audio_mode_cmd(
 }
 
 #[tauri::command]
+pub fn set_audio_beeps_cmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<AudioStatusDto, String> {
+    state.audio_handle.set_beeps_enabled(enabled);
+    let (delta_mode, delta_label) = state.delta_store.active_label();
+    let dto = {
+        let mut guard = state.hud.lock().map_err(|e| e.to_string())?;
+        guard.config.beeps_enabled = enabled;
+        save_hud_config(&guard.config_path, &guard.config)?;
+        guard.to_dto(delta_mode, delta_label)
+    };
+    let _ = app.emit(HUD_STATE_EVENT, &dto);
+    Ok(state.audio_handle.status())
+}
+
+#[tauri::command]
 pub fn set_engineer_voice_cmd(
     app: AppHandle,
     state: State<'_, AppState>,
